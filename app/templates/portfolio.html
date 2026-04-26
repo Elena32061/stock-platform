@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Portfolio — Stock Platform{% endblock %}
+{% block nav_portfolio %}active{% endblock %}
+
+{% block extra_style %}
+  .page-header { padding: 44px 0 36px; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
+  .page-title { font-family: 'Lora', serif; font-size: 28px; font-weight: 600; }
+  .page-sub { font-size: 13px; color: var(--text-dim); margin-top: 6px; font-family: 'DM Mono', monospace; }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--accent); color: #fff; border: none; border-radius: 9px;
+    padding: 10px 20px; font-family: 'DM Sans', sans-serif; font-size: 13px;
+    font-weight: 500; cursor: pointer; box-shadow: 0 2px 8px rgba(74,111,165,0.25);
+  }
+  .btn-primary:hover { background: #3d5f8f; }
+  .btn-danger { background: var(--red); box-shadow: none; padding: 6px 12px; font-size: 12px; border-radius: 6px; border: none; color: #fff; cursor: pointer; }
+  .btn-danger:hover { opacity: 0.85; }
+  .cash-display {
+    display: flex; align-items: center; gap: 16px; padding: 20px 24px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    margin-bottom: 24px; box-shadow: var(--shadow-sm);
+  }
+  .cash-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); }
+  .cash-value { font-family: 'DM Mono', monospace; font-size: 28px; font-weight: 500; color: var(--green); }
+  .form-row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .form-row input, .form-row select {
+    padding: 9px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text-primary); outline: none;
+  }
+  .form-row input:focus, .form-row select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-lt); }
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <header class="page-header">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:20px;">
+      <div>
+        <h1 class="page-title">持仓管理</h1>
+        <div class="page-sub">{{ holdings | length }} 支持仓</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Cash -->
+  <div class="cash-display">
+    <div>
+      <div class="cash-label">现金余额</div>
+      <div class="cash-value" id="cashDisplay">${{ "%.2f" | format(cash) }}</div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+      <input type="number" id="cashInput" value="{{ cash }}" step="0.01" style="width:140px;padding:9px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-family:'DM Mono',monospace;font-size:13px;">
+      <button class="btn-primary" onclick="updateCash()" style="padding:9px 16px;">更新</button>
+    </div>
+  </div>
+
+  <!-- Holdings -->
+  <section class="section">
+    <div class="section-label">持仓列表</div>
+    <div class="card" style="overflow-x:auto;">
+      <table class="ohlc-table">
+        <thead><tr><th>代码</th><th>股数</th><th>均价</th><th>添加日期</th><th></th></tr></thead>
+        <tbody id="holdingsBody">
+          {% for h in holdings %}
+          <tr id="holding-{{ h.id }}">
+            <td class="date-col">{{ h.ticker }}</td>
+            <td>{{ h.shares }}</td>
+            <td>${{ "%.2f" | format(h.avg_cost) }}</td>
+            <td>{{ h.added_at }}</td>
+            <td><button class="btn-danger" onclick="deleteHolding({{ h.id }})">删除</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div style="margin-top:16px; padding:20px; background:var(--surface); border:1px solid var(--border); border-radius:12px;">
+      <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);margin-bottom:12px;">添加持仓</div>
+      <div class="form-row">
+        <input id="hTicker" placeholder="代码" style="width:100px;text-transform:uppercase;">
+        <input id="hShares" type="number" placeholder="股数" step="0.01" style="width:100px;">
+        <input id="hCost" type="number" placeholder="均价" step="0.01" style="width:120px;">
+        <button class="btn-primary" onclick="addHolding()" style="padding:9px 16px;">添加</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trades -->
+  <section class="section">
+    <div class="section-label">交易记录</div>
+
+    <div style="margin-bottom:16px; padding:20px; background:var(--surface); border:1px solid var(--border); border-radius:12px;">
+      <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);margin-bottom:12px;">记录交易</div>
+      <div class="form-row">
+        <input id="tTicker" placeholder="代码" style="width:100px;text-transform:uppercase;">
+        <select id="tAction" style="width:80px;"><option value="buy">买入</option><option value="sell">卖出</option></select>
+        <input id="tShares" type="number" placeholder="股数" step="0.01" style="width:100px;">
+        <input id="tPrice" type="number" placeholder="价格" step="0.01" style="width:120px;">
+        <input id="tNote" placeholder="备注(可选)" style="width:160px;">
+        <button class="btn-primary" onclick="addTrade()" style="padding:9px 16px;">记录</button>
+      </div>
+    </div>
+
+    <div class="card" style="overflow-x:auto;">
+      <table class="ohlc-table">
+        <thead><tr><th>日期</th><th>代码</th><th>操作</th><th>股数</th><th>价格</th><th>备注</th></tr></thead>
+        <tbody>
+          {% for t in trades %}
+          <tr>
+            <td class="date-col">{{ t.date }}</td>
+            <td>{{ t.ticker }}</td>
+            <td><span style="padding:2px 8px;border-radius:4px;font-size:12px;{% if t.action == 'buy' %}background:rgba(45,138,86,0.1);color:#2d8a56;{% else %}background:rgba(196,77,86,0.1);color:#c44d56;{% endif %}">{{ t.action }}</span></td>
+            <td>{{ t.shares }}</td>
+            <td>${{ "%.2f" | format(t.price) }}</td>
+            <td style="color:var(--text-dim);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ t.note }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_script %}
+<script>
+async function updateCash() {
+  const amount = parseFloat(document.getElementById('cashInput').value);
+  if (isNaN(amount)) return;
+  const res = await fetch('/api/portfolio/cash', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({amount}) });
+  if (res.ok) { document.getElementById('cashDisplay').textContent = '$' + amount.toFixed(2); showToast('现金已更新'); }
+}
+
+async function addHolding() {
+  const ticker = document.getElementById('hTicker').value.trim().toUpperCase();
+  const shares = parseFloat(document.getElementById('hShares').value);
+  const avg_cost = parseFloat(document.getElementById('hCost').value);
+  if (!ticker || isNaN(shares) || isNaN(avg_cost)) return alert('请填写所有字段');
+  const res = await fetch('/api/portfolio/holdings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ticker, shares, avg_cost}) });
+  if (res.ok) location.reload();
+}
+
+async function deleteHolding(id) {
+  if (!confirm('确定删除此持仓？')) return;
+  const res = await fetch('/api/portfolio/holdings/' + id, { method:'DELETE' });
+  if (res.ok) document.getElementById('holding-' + id).remove();
+}
+
+async function addTrade() {
+  const ticker = document.getElementById('tTicker').value.trim().toUpperCase();
+  const action = document.getElementById('tAction').value;
+  const shares = parseFloat(document.getElementById('tShares').value);
+  const price = parseFloat(document.getElementById('tPrice').value);
+  const note = document.getElementById('tNote').value;
+  if (!ticker || isNaN(shares) || isNaN(price)) return alert('请填写必要字段');
+  const res = await fetch('/api/portfolio/trades', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ticker, action, shares, price, note}) });
+  if (res.ok) location.reload();
+}
+</script>
+{% endblock %}

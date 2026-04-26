@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+{% block title %}Market Regime — Stock Platform{% endblock %}
+{% block nav_action %}active{% endblock %}
+
+{% block extra_style %}
+  .regime-hero {
+    display: grid; grid-template-columns: 1fr 320px; gap: 24px; margin-bottom: 36px;
+  }
+  .regime-card {
+    padding: 36px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; box-shadow: var(--shadow-sm);
+  }
+  .regime-label {
+    font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 2.5px;
+    text-transform: uppercase; margin-bottom: 16px;
+  }
+  .regime-name {
+    font-family: 'Lora', serif; font-size: 42px; font-weight: 600; line-height: 1.1; margin-bottom: 8px;
+  }
+  .regime-score-bar {
+    height: 8px; border-radius: 4px; background: var(--border); margin: 20px 0 8px; position: relative;
+  }
+  .regime-score-fill {
+    height: 100%; border-radius: 4px; transition: width 0.8s ease;
+  }
+  .regime-score-labels {
+    display: flex; justify-content: space-between;
+    font-family: 'DM Mono', monospace; font-size: 9px; color: var(--text-dim);
+  }
+  .regime-explanation {
+    font-size: 14px; color: var(--text-secondary); line-height: 1.8; margin-top: 20px;
+    padding: 20px; background: var(--bg-warm); border-radius: 10px; border: 1px solid var(--border-light);
+  }
+  .market-status {
+    margin-top: 14px; padding: 14px 16px; border-radius: 10px;
+    border: 1px solid var(--border-light); font-size: 13px; line-height: 1.6;
+  }
+  .market-status.ok { background: var(--green-lt); border-color: var(--green-md); color: var(--green); }
+  .market-status.warn { background: var(--gold-lt); border-color: var(--gold-md); color: var(--gold); }
+  .market-status.error { background: var(--red-lt); border-color: var(--red-md); color: var(--red); }
+  .market-status-label {
+    display: block; margin-bottom: 4px; font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+  }
+
+  /* Signals Panel */
+  .signals-panel { display: flex; flex-direction: column; gap: 10px; }
+  .signal-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; box-shadow: var(--shadow-sm);
+  }
+  .signal-left { display: flex; align-items: center; gap: 10px; }
+  .signal-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .signal-dot.risk_on, .signal-dot.confirmed_risk_on { background: var(--green); }
+  .signal-dot.neutral, .signal-dot.unavailable { background: var(--text-dim); }
+  .signal-dot.risk_off, .signal-dot.confirmed_risk_off { background: var(--red); }
+  .signal-name { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.5px; color: var(--text-secondary); }
+  .signal-value { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; }
+
+  /* Positioning Bar */
+  .pos-bar-wrap { margin-top: 16px; }
+  .pos-bar {
+    display: flex; height: 28px; border-radius: 8px; overflow: hidden; gap: 2px;
+  }
+  .pos-seg {
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; color: #fff;
+    transition: flex 0.6s ease;
+  }
+  .pos-seg.high-beta { background: var(--red); }
+  .pos-seg.core-beta { background: var(--accent); }
+  .pos-seg.low-beta { background: var(--green); }
+  .pos-seg.cash-seg { background: var(--text-dim); }
+  .pos-legend {
+    display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap;
+    font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text-dim);
+  }
+  .pos-legend-item { display: flex; align-items: center; gap: 5px; }
+  .pos-legend-dot { width: 8px; height: 8px; border-radius: 3px; }
+
+  /* Holdings Table */
+  .action-table { width: 100%; border-collapse: collapse; }
+  .action-table th {
+    text-align: left; padding: 12px 18px; font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--text-dim); border-bottom: 1px solid var(--border); font-weight: 400;
+  }
+  .action-table td { padding: 14px 18px; border-bottom: 1px solid var(--border-light); }
+  .action-table tr:last-child td { border-bottom: none; }
+  .action-table tr:hover td { background: var(--bg-warm); }
+  .action-badge {
+    display: inline-block; padding: 4px 12px; border-radius: 6px;
+    font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500;
+  }
+  .action-badge.green { background: var(--green-lt); border: 1px solid var(--green-md); color: var(--green); }
+  .action-badge.red { background: var(--red-lt); border: 1px solid var(--red-md); color: var(--red); }
+  .action-badge.gold { background: var(--gold-lt); border: 1px solid var(--gold-md); color: var(--gold); }
+  .action-badge.neutral { background: var(--bg-warm); border: 1px solid var(--border); color: var(--text-secondary); }
+
+  /* Stress */
+  .stress-row {
+    display: flex; gap: 24px; flex-wrap: wrap;
+    padding: 20px 24px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; box-shadow: var(--shadow-sm);
+  }
+  .stress-item { text-align: center; }
+  .stress-val { font-family: 'DM Mono', monospace; font-size: 24px; font-weight: 600; }
+  .stress-lbl { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-top: 4px; }
+
+  @media (max-width: 768px) {
+    .regime-hero { grid-template-columns: 1fr; }
+  }
+{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  {% set r = regime %}
+  {% set color = "#2d8a56" if r.regime == "offensive" else "#c44d56" if r.regime == "defensive" else "#4a6fa5" %}
+  {% set regime_cn = "进攻持仓" if r.regime == "offensive" else "避险持仓" if r.regime == "defensive" else "平衡持仓" %}
+
+  <!-- REGIME HERO -->
+  <div class="regime-hero">
+    <div class="regime-card" style="border-left: 5px solid {{ color }};">
+      <div class="regime-label" style="color: {{ color }};">市场研判引擎</div>
+      <div class="regime-name" style="color: {{ color }};">{{ regime_cn }}</div>
+      <div style="font-family:'DM Mono',monospace;font-size:13px;color:var(--text-dim);">
+        {{ regime_cn }} · 评分 {{ r.score }}/100
+        {% if r.data_quality != 'full' %}
+        <span class="badge badge-gold" style="font-size:10px;padding:2px 8px;margin-left:8px;">{{ r.data_quality }}</span>
+        {% endif %}
+      </div>
+
+      <!-- Score Bar -->
+      <div class="regime-score-bar">
+        <div class="regime-score-fill" style="width: {{ r.score }}%; background: {{ color }};"></div>
+      </div>
+      <div class="regime-score-labels">
+        <span>0 防守</span><span>40</span><span>70</span><span>100 进攻</span>
+      </div>
+
+      <!-- Positioning -->
+      {% set pos = r.suggestedPositioning %}
+      <div class="pos-bar-wrap">
+        <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);margin-bottom:8px;">建议风险预算</div>
+        <div class="pos-bar">
+          <div class="pos-seg high-beta" style="flex:{{ pos.high_beta }};">{{ pos.high_beta }}%</div>
+          <div class="pos-seg core-beta" style="flex:{{ pos.core_beta }};">{{ pos.core_beta }}%</div>
+          <div class="pos-seg low-beta" style="flex:{{ pos.low_beta_defensive }};">{{ pos.low_beta_defensive }}%</div>
+          <div class="pos-seg cash-seg" style="flex:{{ pos.cash }};">{{ pos.cash }}%</div>
+        </div>
+        <div class="pos-legend">
+          <div class="pos-legend-item"><div class="pos-legend-dot" style="background:var(--red);"></div>高Beta</div>
+          <div class="pos-legend-item"><div class="pos-legend-dot" style="background:var(--accent);"></div>核心Beta</div>
+          <div class="pos-legend-item"><div class="pos-legend-dot" style="background:var(--green);"></div>低Beta/防御</div>
+          <div class="pos-legend-item"><div class="pos-legend-dot" style="background:var(--text-dim);"></div>现金</div>
+        </div>
+      </div>
+
+      <!-- Explanation -->
+      <div class="regime-explanation">{{ r.explanation }}</div>
+      <div class="market-status {{ market_fetch.level }}">
+        <span class="market-status-label">数据源状态</span>
+        {{ market_fetch.summary }}
+      </div>
+    </div>
+
+    <!-- SIGNALS PANEL -->
+    <div class="signals-panel">
+      {% set sigs = [
+        ("VIX", r.signals.vix_signal, ""),
+        ("SPY日涨跌", r.signals.spy_day_signal, "%"),
+        ("SPY vs MA200", r.signals.spy_ma200_signal, ""),
+        ("成交量确认", r.signals.volume_signal, "x"),
+      ] %}
+      {% for name, sig, unit in sigs %}
+      <div class="signal-row">
+        <div class="signal-left">
+          <div class="signal-dot {{ sig.signal }}"></div>
+          <span class="signal-name">{{ name }}</span>
+        </div>
+        <span class="signal-value" style="{% if 'risk_on' in sig.signal %}color:var(--green){% elif 'risk_off' in sig.signal %}color:var(--red){% endif %}">
+          {% if sig.value is not none %}
+            {% if sig.value is sameas true %}上方{% elif sig.value is sameas false %}下方{% else %}{{ sig.value }}{{ unit }}{% endif %}
+          {% else %}N/A{% endif %}
+        </span>
+      </div>
+      {% endfor %}
+
+      <!-- Market Pills -->
+      <div class="signal-row" style="border: none; background: var(--bg-warm);">
+        <span class="signal-name">SPY报价</span>
+        <span class="signal-value">
+          {% if spy_price %}${{ "%.1f" | format(spy_price) }}{% endif %}
+          {% if spy_change is not none %}
+          <span style="font-size:11px;{% if spy_change >= 0 %}color:var(--green){% else %}color:var(--red){% endif %}">
+            {% if spy_change >= 0 %}+{% endif %}{{ "%.2f" | format(spy_change) }}%
+          </span>
+          {% endif %}
+          {% if not spy_price and spy_change is none %}N/A{% endif %}
+        </span>
+      </div>
+      <div class="signal-row" style="border: none; background: var(--bg-warm);">
+        <span class="signal-name">组合总值</span>
+        <span class="signal-value">${{ "{:,.0f}".format(total_value) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- STRESS TEST -->
+  <section class="section">
+    <div class="section-label">压力测试</div>
+    <div class="stress-row">
+      <div class="stress-item">
+        <div class="stress-val" style="color:var(--red);">{{ stress_drop }}%</div>
+        <div class="stress-lbl">若SPY跌2%</div>
+      </div>
+      <div class="stress-item">
+        <div class="stress-val">{{ weighted_beta }}x</div>
+        <div class="stress-lbl">组合Beta</div>
+      </div>
+      <div class="stress-item">
+        <div class="stress-val">{{ cash_weight }}%</div>
+        <div class="stress-lbl">现金占比</div>
+      </div>
+      <div class="stress-item">
+        <div class="stress-val" style="color:{{ color }};">{{ regime.suggestedPositioning.cash }}%</div>
+        <div class="stress-lbl">目标现金</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOLDINGS ACTION PLAN -->
+  <section class="section">
+    <div class="section-label">持仓操作建议</div>
+    {% if holdings %}
+    <div class="card" style="overflow-x:auto;">
+      <table class="action-table">
+        <thead><tr><th>代码</th><th>Beta</th><th>价格</th><th>日涨跌</th><th>占比</th><th>操作</th><th>说明</th></tr></thead>
+        <tbody>
+          {% for h in holdings %}
+          <tr>
+            <td style="font-family:'DM Mono',monospace;font-weight:500;">
+              <a href="/stock/{{ h.ticker }}" style="color:var(--text-primary);text-decoration:none;">{{ h.ticker }}</a>
+            </td>
+            <td style="font-family:'DM Mono',monospace;">{% if h.beta %}{{ "%.1f" | format(h.beta) }}x{% else %}—{% endif %}</td>
+            <td style="font-family:'DM Mono',monospace;">{% if h.price %}${{ "%.2f" | format(h.price) }}{% else %}—{% endif %}</td>
+            <td style="font-family:'DM Mono',monospace;{% if h.change_pct and h.change_pct >= 0 %}color:var(--green){% elif h.change_pct %}color:var(--red){% endif %}">
+              {% if h.change_pct is not none %}{% if h.change_pct >= 0 %}+{% endif %}{{ "%.2f" | format(h.change_pct) }}%{% else %}—{% endif %}
+            </td>
+            <td style="font-family:'DM Mono',monospace;">{{ h.weight }}%</td>
+            <td><span class="action-badge {{ h.tone }}">{{ h.action }}</span></td>
+            <td style="font-size:12px;color:var(--text-secondary);max-width:300px;">{{ h.detail }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="text-align:center;padding:60px;background:var(--surface);border:1px dashed var(--border);border-radius:14px;color:var(--text-dim);">
+      暂无持仓。前往<a href="/portfolio" style="color:var(--accent);">持仓管理</a>添加。
+    </div>
+    {% endif %}
+  </section>
+
+</div>
+{% endblock %}

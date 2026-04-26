@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — Stock Platform{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+
+{% block extra_style %}
+  .page-header { padding: 44px 0 36px; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
+  .page-header-inner { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
+  .page-title { font-family: 'Lora', serif; font-size: 28px; font-weight: 600; letter-spacing: -0.3px; }
+  .page-sub { font-size: 13px; color: var(--text-dim); margin-top: 6px; font-family: 'DM Mono', monospace; letter-spacing: 0.3px; }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--accent); color: #fff; border: none; border-radius: 9px;
+    padding: 10px 20px; font-family: 'DM Sans', sans-serif; font-size: 13px;
+    font-weight: 500; cursor: pointer; text-decoration: none;
+    transition: background 0.15s, box-shadow 0.15s, transform 0.15s;
+    box-shadow: 0 2px 8px rgba(74,111,165,0.25);
+  }
+  .btn-primary:hover { background: #3d5f8f; box-shadow: 0 4px 14px rgba(74,111,165,0.30); transform: translateY(-1px); }
+  .btn-primary svg { width: 14px; height: 14px; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+  .stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-bottom: 40px; }
+  .stock-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 24px; box-shadow: var(--shadow-sm); text-decoration: none; color: inherit;
+    display: flex; flex-direction: column; gap: 18px;
+    transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease; cursor: pointer;
+  }
+  .stock-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); border-color: var(--accent-md); }
+  .stock-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .stock-identity { display: flex; align-items: center; gap: 12px; }
+  .stock-icon {
+    width: 42px; height: 42px; border-radius: 10px; background: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace; font-size: 9px; font-weight: 500;
+    color: #fff; letter-spacing: 0.3px; text-align: center; line-height: 1.2;
+    flex-shrink: 0; box-shadow: var(--shadow-sm);
+  }
+  .stock-names { min-width: 0; }
+  .stock-ticker { font-family: 'DM Mono', monospace; font-size: 15px; font-weight: 500; letter-spacing: 0.5px; }
+  .stock-name { font-size: 12px; color: var(--text-dim); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+  .stock-tag {
+    font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--accent); background: var(--accent-lt);
+    border: 1px solid var(--accent-md); padding: 3px 8px; border-radius: 4px;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .stock-card-price { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .stock-price { font-family: 'DM Mono', monospace; font-size: 26px; font-weight: 500; letter-spacing: -0.5px; line-height: 1; }
+  .stock-price-dollar { font-size: 14px; color: var(--text-dim); vertical-align: super; font-weight: 400; }
+  .stock-changes { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .change-label { font-size: 10px; color: var(--text-dim); font-family: 'DM Mono', monospace; letter-spacing: 0.5px; text-align: right; }
+  .stock-card-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--border-light); gap: 8px; flex-wrap: wrap; }
+  .streak-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--gold-lt); border: 1px solid var(--gold-md); color: var(--gold);
+    padding: 4px 10px; border-radius: 6px; font-size: 11px;
+    font-family: 'DM Mono', monospace; font-weight: 500;
+  }
+  .streak-badge.down { background: var(--red-lt); border-color: var(--red-md); color: var(--red); }
+  .streak-badge.neutral { background: var(--bg-warm); border-color: var(--border); color: var(--text-secondary); }
+  .volume-trend { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-dim); display: flex; align-items: center; gap: 4px; }
+  .vol-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); }
+  .vol-dot.high { background: var(--green); }
+  .vol-dot.low  { background: var(--red); }
+  .empty-state { grid-column: 1 / -1; text-align: center; padding: 80px 32px; background: var(--surface); border: 1px dashed var(--border); border-radius: 14px; }
+  .empty-icon { width: 56px; height: 56px; border-radius: 14px; background: var(--accent-lt); border: 1px solid var(--accent-md); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; }
+  .empty-icon svg { width: 24px; height: 24px; stroke: var(--accent); stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .empty-title { font-family: 'Lora', serif; font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+  .empty-desc { font-size: 13px; color: var(--text-dim); line-height: 1.65; max-width: 320px; margin: 0 auto 24px; }
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(28, 28, 46, 0.35);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    z-index: 200; display: flex; align-items: center; justify-content: center;
+    padding: 16px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+    box-shadow: var(--shadow-lg); padding: 36px 32px 28px; width: 100%; max-width: 400px;
+    transform: translateY(12px) scale(0.97); transition: transform 0.2s ease;
+  }
+  .modal-overlay.open .modal { transform: translateY(0) scale(1); }
+  .modal-title { font-family: 'Lora', serif; font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+  .modal-sub { font-size: 12px; color: var(--text-dim); margin-bottom: 28px; font-family: 'DM Mono', monospace; letter-spacing: 0.3px; }
+  .form-group { margin-bottom: 18px; }
+  .form-label { display: block; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 8px; }
+  .form-input {
+    width: 100%; padding: 11px 14px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 9px; font-family: 'DM Mono', monospace; font-size: 14px;
+    color: var(--text-primary); outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .form-input::placeholder { color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+  .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-lt); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 24px; }
+  .btn-ghost {
+    flex: 1; padding: 10px 16px; background: transparent; border: 1px solid var(--border);
+    border-radius: 9px; font-family: 'DM Sans', sans-serif; font-size: 13px;
+    color: var(--text-secondary); cursor: pointer; transition: background 0.15s, color 0.15s;
+  }
+  .btn-ghost:hover { background: var(--bg-warm); color: var(--text-primary); }
+  .btn-submit {
+    flex: 2; padding: 10px 16px; background: var(--accent); border: none;
+    border-radius: 9px; font-family: 'DM Sans', sans-serif; font-size: 13px;
+    font-weight: 500; color: #fff; cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s;
+    box-shadow: 0 2px 8px rgba(74,111,165,0.2);
+  }
+  .btn-submit:hover { background: #3d5f8f; box-shadow: 0 4px 14px rgba(74,111,165,0.30); }
+  @media (max-width: 768px) {
+    .stock-grid { grid-template-columns: 1fr; }
+    .page-header-inner { flex-direction: column; align-items: flex-start; }
+  }
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <header class="page-header">
+    <div class="page-header-inner">
+      <div>
+        <h1 class="page-title">股票看板</h1>
+        <div class="page-sub">{{ stocks | length }} 支股票追踪中</div>
+      </div>
+      <button class="btn-primary" onclick="openModal()">
+        <svg viewBox="0 0 14 14"><line x1="7" y1="1" x2="7" y2="13"/><line x1="1" y1="7" x2="13" y2="7"/></svg>
+        添加股票
+      </button>
+    </div>
+  </header>
+
+  <section class="section">
+    <div class="section-label">追踪列表</div>
+    <div class="stock-grid">
+      {% if stocks %}
+        {% for stock in stocks %}
+        <a class="stock-card" href="/stock/{{ stock.ticker }}">
+          <div class="stock-card-top">
+            <div class="stock-identity">
+              <div class="stock-icon">{{ stock.ticker[:4] }}</div>
+              <div class="stock-names">
+                <div class="stock-ticker">{{ stock.ticker }}</div>
+                <div class="stock-name" title="{{ stock.name }}">{{ stock.name }}</div>
+              </div>
+            </div>
+            {% if stock.tag %}
+            <div class="stock-tag">{{ stock.tag }}</div>
+            {% endif %}
+          </div>
+          <div class="stock-card-price">
+            <div class="stock-price"><span class="stock-price-dollar">$</span>{{ "%.2f" | format(stock.current_price) }}</div>
+            <div class="stock-changes">
+              <div class="change-label">日</div>
+              {% if stock.daily_change >= 0 %}
+              <span class="badge badge-green">+{{ "%.2f" | format(stock.daily_change) }}%</span>
+              {% else %}
+              <span class="badge badge-red">{{ "%.2f" | format(stock.daily_change) }}%</span>
+              {% endif %}
+              <div class="change-label" style="margin-top:4px;">周</div>
+              {% if stock.weekly_change >= 0 %}
+              <span class="badge badge-green">+{{ "%.2f" | format(stock.weekly_change) }}%</span>
+              {% else %}
+              <span class="badge badge-red">{{ "%.2f" | format(stock.weekly_change) }}%</span>
+              {% endif %}
+            </div>
+          </div>
+          <div class="stock-card-footer">
+            {% if stock.streak_days and stock.streak_days > 0 %}
+              {% if stock.streak_direction == 'up' %}
+              <div class="streak-badge">连涨{{ stock.streak_days }}天</div>
+              {% elif stock.streak_direction == 'down' %}
+              <div class="streak-badge down">连跌{{ stock.streak_days }}天</div>
+              {% else %}
+              <div class="streak-badge neutral">平盘{{ stock.streak_days }}天</div>
+              {% endif %}
+            {% else %}
+              <div class="streak-badge neutral">无连续趋势</div>
+            {% endif %}
+            <div class="volume-trend">
+              {% if stock.volume_trend == 'high' %}
+              <div class="vol-dot high"></div>放量
+              {% elif stock.volume_trend == 'low' %}
+              <div class="vol-dot low"></div>缩量
+              {% else %}
+              <div class="vol-dot"></div>正常
+              {% endif %}
+            </div>
+          </div>
+        </a>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <div class="empty-title">还没有追踪任何股票</div>
+          <div class="empty-desc">点击"添加股票"开始追踪。</div>
+          <button class="btn-primary" onclick="openModal()">
+            <svg viewBox="0 0 14 14"><line x1="7" y1="1" x2="7" y2="13"/><line x1="1" y1="7" x2="13" y2="7"/></svg>
+            添加第一支股票
+          </button>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<div class="modal-overlay" id="addModal" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-title">添加股票</div>
+    <div class="modal-sub">输入美股代码</div>
+    <form id="addStockForm" onsubmit="submitStock(event)">
+      <div class="form-group">
+        <label class="form-label" for="tickerInput">股票代码</label>
+        <input class="form-input" id="tickerInput" name="ticker" type="text"
+               placeholder="e.g. AAPL, TSLA, NVDA" maxlength="10" autocomplete="off" required />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" onclick="closeModal()">取消</button>
+        <button type="submit" class="btn-submit">添加并分析</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_script %}
+<script>
+  function openModal() {
+    document.getElementById('addModal').classList.add('open');
+    setTimeout(() => document.getElementById('tickerInput').focus(), 120);
+  }
+  function closeModal() {
+    document.getElementById('addModal').classList.remove('open');
+    document.getElementById('tickerInput').value = '';
+  }
+  function handleOverlayClick(e) {
+    if (e.target === document.getElementById('addModal')) closeModal();
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+  async function submitStock(e) {
+    e.preventDefault();
+    const ticker = document.getElementById('tickerInput').value.trim().toUpperCase();
+    if (!ticker) return;
+    const btn = e.target.querySelector('.btn-submit');
+    btn.textContent = '加载中...';
+    btn.disabled = true;
+    try {
+      const form = new FormData();
+      form.append('ticker', ticker);
+      const res = await fetch('/api/stocks', { method: 'POST', body: form });
+      if (res.redirected) { window.location.href = res.url; }
+      else if (res.ok) { window.location.reload(); }
+      else { alert('添加失败，请检查代码。'); btn.textContent = '添加并分析'; btn.disabled = false; }
+    } catch (err) {
+      alert('网络错误，请稍后再试。'); btn.textContent = '添加并分析'; btn.disabled = false;
+    }
+  }
+</script>
+{% endblock %}

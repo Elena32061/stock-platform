@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Stock Platform{% endblock %}</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&family=DM+Mono:wght@300;400;500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    :root {
+      --bg: #faf8f5; --bg-warm: #f5f0eb;
+      --surface: #ffffff; --surface-2: #fdfbf9;
+      --border: #e8e0d8; --border-light: #f0ebe5;
+      --text-primary: #2c2418; --text-secondary: #6b5d4f; --text-dim: #a09484;
+      --accent: #c47a2a; --accent-lt: rgba(196,122,42,0.08); --accent-md: rgba(196,122,42,0.18);
+      --green: #2a8a4a; --green-lt: rgba(42,138,74,0.08); --green-md: rgba(42,138,74,0.18);
+      --red: #c44d4d; --red-lt: rgba(196,77,77,0.07); --red-md: rgba(196,77,77,0.18);
+      --gold: #b8860b; --gold-lt: rgba(184,134,11,0.10); --gold-md: rgba(184,134,11,0.22);
+      --shadow-sm: 0 1px 3px rgba(44,36,24,0.06), 0 1px 2px rgba(44,36,24,0.04);
+      --shadow-md: 0 4px 16px rgba(44,36,24,0.08), 0 1px 4px rgba(44,36,24,0.04);
+      --shadow-lg: 0 8px 32px rgba(44,36,24,0.10), 0 2px 8px rgba(44,36,24,0.05);
+      --sidebar-width: 220px; --topbar-height: 52px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'DM Sans', 'Noto Sans SC', sans-serif;
+      background: var(--bg); color: var(--text-primary);
+      min-height: 100vh; -webkit-font-smoothing: antialiased;
+      font-size: 15px;
+    }
+
+    /* ── LAYOUT: Sidebar + Topbar + Main ── */
+    .layout { display: flex; min-height: 100vh; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: var(--sidebar-width); background: #2c2418;
+      border-right: none; position: fixed;
+      top: 0; left: 0; bottom: 0; z-index: 50;
+      display: flex; flex-direction: column; overflow-y: auto;
+    }
+    .sidebar-brand {
+      display: flex; align-items: center; gap: 10px;
+      padding: 20px 20px 16px; text-decoration: none; color: var(--text-primary);
+    }
+    .sidebar-brand-icon {
+      width: 32px; height: 32px; border-radius: 9px; background: #c47a2a;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .sidebar-brand-icon svg {
+      width: 16px; height: 16px; fill: none; stroke: #fff;
+      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .sidebar-brand-name {
+      font-family: 'Lora', serif; font-size: 15px; font-weight: 600;
+      letter-spacing: -0.2px; color: #f5f0eb;
+    }
+    .sidebar-section {
+      padding: 0 12px; margin-bottom: 8px;
+    }
+    .sidebar-section-label {
+      font-family: 'DM Mono', monospace; font-size: 9px; font-weight: 500;
+      letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.35);
+      padding: 12px 8px 6px;
+    }
+    .sidebar-link {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: 8px; text-decoration: none;
+      color: rgba(255,255,255,0.65); font-size: 14px; font-weight: 400;
+      transition: background 0.15s, color 0.15s; margin-bottom: 2px;
+    }
+    .sidebar-link:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .sidebar-link.active { background: var(--accent); color: #fff; font-weight: 500; }
+    .sidebar-link svg {
+      width: 16px; height: 16px; stroke: currentColor; fill: none;
+      stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0;
+    }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      position: fixed; top: 0; left: var(--sidebar-width); right: 0;
+      height: var(--topbar-height); z-index: 40;
+      background: rgba(250,248,245,0.92); backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: flex-end;
+      padding: 0 28px; gap: 16px;
+    }
+    .topbar-item {
+      font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-dim);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .topbar-value { color: var(--text-primary); font-weight: 500; }
+
+    /* ── MAIN CONTENT ── */
+    .main-content {
+      margin-left: var(--sidebar-width); padding-top: var(--topbar-height);
+      min-height: 100vh; flex: 1;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 28px 32px 80px; }
+
+    /* ── COMMON COMPONENTS ── */
+    .section { margin-bottom: 40px; }
+    .section-label {
+      font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+      letter-spacing: 2.5px; text-transform: uppercase; color: var(--text-dim);
+      margin-bottom: 16px; display: flex; align-items: center; gap: 12px;
+    }
+    .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; box-shadow: var(--shadow-sm); overflow: hidden;
+    }
+    .chart-wrapper { padding: 28px 28px 20px; }
+    .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+    .chart-title { font-family: 'Lora', serif; font-size: 15px; font-weight: 500; }
+    .chart-area { position: relative; height: 280px; }
+    .volume-area { position: relative; height: 96px; margin-top: 10px; }
+    .chart-divider { height: 1px; background: var(--border-light); margin: 6px 0; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px;
+      border-radius: 6px; font-family: 'DM Mono', monospace; font-size: 13px;
+      font-weight: 500; white-space: nowrap;
+    }
+    .badge-green { background: var(--green-lt); border: 1px solid var(--green-md); color: var(--green); }
+    .badge-red { background: var(--red-lt); border: 1px solid var(--red-md); color: var(--red); }
+    .badge-gold { background: var(--gold-lt); border: 1px solid var(--gold-md); color: var(--gold); }
+    .badge-accent { background: var(--accent-lt); border: 1px solid var(--accent-md); color: var(--accent); }
+    .badge-neutral { background: var(--bg-warm); border: 1px solid var(--border); color: var(--text-secondary); }
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+    .metric-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 22px 20px; text-align: center; box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.2s, transform 0.2s;
+    }
+    .metric-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+    .metric-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 10px; }
+    .metric-value { font-family: 'DM Mono', monospace; font-size: 24px; font-weight: 500; color: var(--accent); line-height: 1; }
+    .metric-value.green { color: var(--green); } .metric-value.gold { color: var(--gold); }
+    .metric-value.red { color: var(--red); } .metric-value.muted { color: var(--text-secondary); }
+    .metric-sub { font-size: 11px; color: var(--text-dim); margin-top: 7px; }
+    .ohlc-table { width: 100%; border-collapse: collapse; font-family: 'DM Mono', monospace; font-size: 14px; }
+    .ohlc-table th { text-align: left; padding: 10px 18px; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); border-bottom: 1px solid var(--border); font-weight: 400; }
+    .ohlc-table td { padding: 10px 18px; border-bottom: 1px solid var(--border-light); color: var(--text-secondary); }
+    .ohlc-table tr:last-child td { border-bottom: none; }
+    .ohlc-table tr:hover td { background: var(--bg-warm); }
+    .ohlc-table .close-up { color: var(--green); font-weight: 500; }
+    .ohlc-table .close-down { color: var(--red); font-weight: 500; }
+    .ohlc-table .date-col { color: var(--text-primary); font-weight: 500; }
+    .ohlc-table .vol-col { color: var(--text-dim); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .topbar { left: 0; }
+      .main-content { margin-left: 0; }
+      .container { padding: 20px 16px 60px; }
+    }
+    @media (max-width: 480px) { .metrics-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    {% block extra_style %}{% endblock %}
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <a href="/action" class="sidebar-brand">
+      <div class="sidebar-brand-icon">
+        <svg viewBox="0 0 16 16"><polyline points="1,11 5,6 8,9 12,4 15,6"/></svg>
+      </div>
+      <span class="sidebar-brand-name">Stock Platform</span>
+    </a>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">核心</div>
+      <a href="/action" class="sidebar-link {% block nav_action %}{% endblock %}">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        市场研判
+      </a>
+      <a href="/" class="sidebar-link {% block nav_dashboard %}{% endblock %}">
+        <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        股票追踪
+      </a>
+      <a href="/portfolio" class="sidebar-link {% block nav_portfolio %}{% endblock %}">
+        <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+        持仓管理
+      </a>
+      <a href="/signals" class="sidebar-link {% block nav_signals %}{% endblock %}">
+        <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        信号日志
+      </a>
+      <a href="/alerts" class="sidebar-link {% block nav_alerts %}{% endblock %}">
+        <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+        价格预警
+      </a>
+    </div>
+
+    {% block sidebar_extra %}{% endblock %}
+  </aside>
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    {% block topbar_extra %}{% endblock %}
+    <div class="topbar-item">
+      <span>数据源:</span>
+      <span class="topbar-value">Polygon · CBOE · Finnhub</span>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main class="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+</div>
+
+<script src="/static/js/app.js"></script>
+{% block extra_script %}{% endblock %}
+
+</body>
+</html>

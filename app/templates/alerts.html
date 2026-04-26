@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Alerts — Stock Platform{% endblock %}
+{% block nav_alerts %}active{% endblock %}
+
+{% block extra_style %}
+  .page-header { padding: 44px 0 36px; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
+  .page-title { font-family: 'Lora', serif; font-size: 28px; font-weight: 600; }
+  .page-sub { font-size: 13px; color: var(--text-dim); margin-top: 6px; font-family: 'DM Mono', monospace; }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--accent); color: #fff; border: none; border-radius: 9px;
+    padding: 10px 20px; font-family: 'DM Sans', sans-serif; font-size: 13px;
+    font-weight: 500; cursor: pointer; box-shadow: 0 2px 8px rgba(74,111,165,0.25);
+  }
+  .btn-primary:hover { background: #3d5f8f; }
+  .btn-danger { background: var(--red); box-shadow: none; padding: 6px 12px; font-size: 12px; border-radius: 6px; border: none; color: #fff; cursor: pointer; }
+  .btn-danger:hover { opacity: 0.85; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-secondary); padding: 9px 16px; border-radius: 9px; font-family: 'DM Sans', sans-serif; font-size: 13px; cursor: pointer; }
+  .btn-outline:hover { background: var(--bg-warm); }
+  .form-row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .form-row input, .form-row select {
+    padding: 9px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text-primary); outline: none;
+  }
+  .form-row input:focus, .form-row select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-lt); }
+  .dir-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 5px; font-family: 'DM Mono', monospace;
+    font-size: 11px; font-weight: 500;
+  }
+  .dir-above { background: var(--green-lt); border: 1px solid var(--green-md); color: var(--green); }
+  .dir-below { background: var(--red-lt); border: 1px solid var(--red-md); color: var(--red); }
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <header class="page-header">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:20px;">
+      <div>
+        <h1 class="page-title">价格预警</h1>
+        <div class="page-sub">{{ alerts | length }} 个活跃预警 · Telegram通知</div>
+      </div>
+      <button class="btn-outline" onclick="testTelegram()">测试Telegram</button>
+    </div>
+  </header>
+
+  <!-- Create Alert -->
+  <section class="section">
+    <div class="section-label">创建预警</div>
+    <div style="padding:20px; background:var(--surface); border:1px solid var(--border); border-radius:12px;">
+      <div class="form-row">
+        <input id="aTicker" placeholder="代码" style="width:100px;text-transform:uppercase;">
+        <select id="aDir" style="width:100px;">
+          <option value="above">高于</option>
+          <option value="below">低于</option>
+        </select>
+        <input id="aPrice" type="number" placeholder="目标价" step="0.01" style="width:120px;">
+        <input id="aMsg" placeholder="备注(可选)" style="width:200px;">
+        <button class="btn-primary" onclick="createAlert()" style="padding:9px 16px;">创建</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Active Alerts -->
+  <section class="section">
+    <div class="section-label">活跃预警</div>
+    <div class="card" style="overflow-x:auto;">
+      <table class="ohlc-table">
+        <thead><tr><th>代码</th><th>方向</th><th>目标价</th><th>备注</th><th></th></tr></thead>
+        <tbody id="alertsBody">
+          {% for a in alerts %}
+          <tr id="alert-{{ a.id }}">
+            <td class="date-col">{{ a.ticker }}</td>
+            <td><span class="dir-badge dir-{{ a.direction }}">{{ a.direction }}</span></td>
+            <td style="font-family:'DM Mono',monospace;font-weight:500;">${{ "%.2f" | format(a.target_price) }}</td>
+            <td style="color:var(--text-dim);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ a.message }}</td>
+            <td><button class="btn-danger" onclick="deleteAlert({{ a.id }})">删除</button></td>
+          </tr>
+          {% endfor %}
+          {% if not alerts %}
+          <tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text-dim);">暂无活跃预警</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Triggered History -->
+  {% if history %}
+  <section class="section">
+    <div class="section-label">触发历史</div>
+    <div class="card" style="overflow-x:auto;">
+      <table class="ohlc-table">
+        <thead><tr><th>代码</th><th>方向</th><th>目标价</th><th>备注</th><th>触发时间</th></tr></thead>
+        <tbody>
+          {% for h in history %}
+          <tr>
+            <td class="date-col">{{ h.ticker }}</td>
+            <td><span class="dir-badge dir-{{ h.direction }}">{{ h.direction }}</span></td>
+            <td style="font-family:'DM Mono',monospace;">${{ "%.2f" | format(h.target_price) }}</td>
+            <td style="color:var(--text-dim);">{{ h.message }}</td>
+            <td>{{ h.last_triggered }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_script %}
+<script>
+async function createAlert() {
+  const ticker = document.getElementById('aTicker').value.trim().toUpperCase();
+  const direction = document.getElementById('aDir').value;
+  const target_price = parseFloat(document.getElementById('aPrice').value);
+  const message = document.getElementById('aMsg').value;
+  if (!ticker || isNaN(target_price)) return alert('代码和目标价为必填项');
+  const res = await fetch('/api/alerts', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ticker, direction, target_price, message}) });
+  if (res.ok) location.reload();
+  else alert('创建失败');
+}
+
+async function deleteAlert(id) {
+  if (!confirm('确定删除此预警？')) return;
+  const res = await fetch('/api/alerts/' + id, { method:'DELETE' });
+  if (res.ok) document.getElementById('alert-' + id).remove();
+}
+
+async function testTelegram() {
+  const res = await fetch('/api/alerts/test-telegram', { method:'POST' });
+  const data = await res.json();
+  if (res.ok) showToast('Telegram test sent!');
+  else alert(data.detail || 'Failed');
+}
+</script>
+{% endblock %}

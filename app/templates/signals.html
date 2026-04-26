@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Signals — Stock Platform{% endblock %}
+{% block nav_signals %}active{% endblock %}
+
+{% block extra_style %}
+  .page-header { padding: 44px 0 36px; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
+  .page-title { font-family: 'Lora', serif; font-size: 28px; font-weight: 600; }
+  .page-sub { font-size: 13px; color: var(--text-dim); margin-top: 6px; font-family: 'DM Mono', monospace; }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--accent); color: #fff; border: none; border-radius: 9px;
+    padding: 10px 20px; font-family: 'DM Sans', sans-serif; font-size: 13px;
+    font-weight: 500; cursor: pointer; box-shadow: 0 2px 8px rgba(74,111,165,0.25);
+  }
+  .btn-primary:hover { background: #3d5f8f; }
+  .form-row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .form-row input, .form-row select {
+    padding: 9px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text-primary); outline: none;
+  }
+  .form-row input:focus, .form-row select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-lt); }
+  .mode-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 5px; font-family: 'DM Mono', monospace;
+    font-size: 11px; font-weight: 500; letter-spacing: 0.5px;
+  }
+  .mode-attack { background: var(--green-lt); border: 1px solid var(--green-md); color: var(--green); }
+  .mode-balance { background: var(--accent-lt); border: 1px solid var(--accent-md); color: var(--accent); }
+  .mode-defend { background: var(--red-lt); border: 1px solid var(--red-md); color: var(--red); }
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <header class="page-header">
+    <h1 class="page-title">交易信号</h1>
+    <div class="page-sub">{{ signals | length }} 条信号（近30天）</div>
+  </header>
+
+  <!-- Log Signal Form -->
+  <section class="section">
+    <div class="section-label">记录新信号</div>
+    <div style="padding:20px; background:var(--surface); border:1px solid var(--border); border-radius:12px;">
+      <div class="form-row">
+        <select id="sMode" style="width:120px;">
+          <option value="attack">进攻</option>
+          <option value="balance" selected>平衡</option>
+          <option value="defend">防守</option>
+        </select>
+        <input id="sScore" type="number" placeholder="Score" style="width:80px;">
+        <input id="sVix" type="number" placeholder="VIX" step="0.1" style="width:80px;">
+        <input id="sSpy" type="number" placeholder="SPY %" step="0.01" style="width:90px;">
+        <input id="sFg" type="number" placeholder="F&G (0-100)" style="width:110px;">
+        <select id="sFed" style="width:100px;">
+          <option value="">Fed Tone</option>
+          <option value="dovish">Dovish</option>
+          <option value="neutral">Neutral</option>
+          <option value="hawkish">Hawkish</option>
+        </select>
+        <button class="btn-primary" onclick="logSignal()" style="padding:9px 16px;">记录</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Signal History -->
+  <section class="section">
+    <div class="section-label">信号历史</div>
+    <div class="card" style="overflow-x:auto;">
+      <table class="ohlc-table">
+        <thead><tr><th>日期</th><th>模式</th><th>评分</th><th>VIX</th><th>SPY%</th><th>恐贪</th><th>Fed态度</th></tr></thead>
+        <tbody>
+          {% for s in signals %}
+          <tr>
+            <td class="date-col">{{ s.date }}</td>
+            <td>
+              <span class="mode-badge mode-{{ s.mode }}">{{ s.mode }}</span>
+            </td>
+            <td style="font-family:'DM Mono',monospace;font-weight:500;">{{ s.total_score }}</td>
+            <td>{% if s.vix %}{{ "%.1f" | format(s.vix) }}{% else %}—{% endif %}</td>
+            <td>{% if s.spy_change is not none %}{{ "%.2f" | format(s.spy_change) }}%{% else %}—{% endif %}</td>
+            <td>{% if s.fear_greed is not none %}{{ s.fear_greed }}{% else %}—{% endif %}</td>
+            <td>{% if s.fed_tone %}{{ s.fed_tone }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+          {% if not signals %}
+          <tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-dim);">暂无信号记录</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_script %}
+<script>
+async function logSignal() {
+  const mode = document.getElementById('sMode').value;
+  const total_score = parseInt(document.getElementById('sScore').value);
+  if (!mode || isNaN(total_score)) return alert('模式和评分为必填项');
+  const body = { mode, total_score };
+  const vix = parseFloat(document.getElementById('sVix').value);
+  if (!isNaN(vix)) body.vix = vix;
+  const spy = parseFloat(document.getElementById('sSpy').value);
+  if (!isNaN(spy)) body.spy_change = spy;
+  const fg = parseInt(document.getElementById('sFg').value);
+  if (!isNaN(fg)) body.fear_greed = fg;
+  const fed = document.getElementById('sFed').value;
+  if (fed) body.fed_tone = fed;
+
+  const res = await fetch('/api/signals/log', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  if (res.ok) location.reload();
+  else alert('记录失败');
+}
+</script>
+{% endblock %}

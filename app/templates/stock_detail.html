@@ -1,0 +1,946 @@
+{% extends "base.html" %}
+
+{% block title %}{{ stock.ticker }} — {{ stock.name }} · Stock Platform{% endblock %}
+{% block nav_dashboard %}{% endblock %}
+
+{% block extra_style %}
+  .detail-header { padding: 48px 0 40px; border-bottom: 1px solid var(--border); margin-bottom: 44px; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 28px; }
+  .ticker-block { display: flex; align-items: center; gap: 20px; }
+  .ticker-icon {
+    width: 60px; height: 60px; border-radius: 14px; background: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+    color: #fff; letter-spacing: 0.5px; text-align: center; line-height: 1.3;
+    box-shadow: var(--shadow-md); flex-shrink: 0;
+  }
+  .ticker-info h1 { font-family: 'Lora', serif; font-size: 32px; font-weight: 600; letter-spacing: -0.3px; line-height: 1; }
+  .ticker-info .sub {
+    font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-secondary);
+    margin-top: 8px; letter-spacing: 1.2px; text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .ticker-info .sub-sep { color: var(--border); }
+  .price-block { text-align: right; }
+  .current-price { font-family: 'DM Mono', monospace; font-size: 46px; font-weight: 500; line-height: 1; letter-spacing: -1px; }
+  .current-price .dollar { font-size: 22px; color: var(--text-dim); vertical-align: top; margin-top: 8px; display: inline-block; }
+  .change-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .streak-pill { background: var(--gold-lt); border: 1px solid var(--gold-md); color: var(--gold); padding: 5px 13px; border-radius: 6px; font-size: 12px; font-family: 'DM Mono', monospace; font-weight: 500; }
+  .streak-pill.down { background: var(--red-lt); border-color: var(--red-md); color: var(--red); }
+  .period-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 28px; }
+  .period-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-right: 8px; }
+  .period-btn {
+    display: inline-block; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-secondary); font-family: 'DM Mono', monospace;
+    font-size: 12px; text-decoration: none; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .period-btn:hover { background: var(--bg-warm); color: var(--text-primary); }
+  .period-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 2px 8px rgba(74,111,165,0.22); }
+  .chart-stats { display: flex; gap: 24px; flex-wrap: wrap; }
+  .chart-stat { text-align: center; }
+  .chart-stat-val { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; color: var(--accent); }
+  .chart-stat-lbl { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .indicators-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .indicator-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: var(--shadow-sm); transition: box-shadow 0.2s; }
+  .indicator-card:hover { box-shadow: var(--shadow-md); }
+  .indicator-name { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 12px; }
+  .indicator-value { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500; line-height: 1; }
+  .indicator-value.green { color: var(--green); }
+  .indicator-value.red   { color: var(--red); }
+  .indicator-value.gold  { color: var(--gold); }
+  .indicator-sub { font-size: 11px; color: var(--text-dim); margin-top: 8px; }
+  .rsi-gauge { margin-top: 10px; }
+  .rsi-track { height: 4px; border-radius: 2px; background: var(--border); position: relative; overflow: visible; }
+  .rsi-fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.8s ease; }
+  .rsi-fill.overbought { background: var(--red); }
+  .rsi-fill.oversold   { background: var(--green); }
+  .rsi-zones { display: flex; justify-content: space-between; margin-top: 5px; font-family: 'DM Mono', monospace; font-size: 9px; color: var(--text-dim); }
+  .ma-signals { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .ma-signal-pill { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.8px; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; }
+  .ma-signal-pill.bull { background: var(--green-lt); border: 1px solid var(--green-md); color: var(--green); }
+  .ma-signal-pill.bear { background: var(--red-lt); border: 1px solid var(--red-md); color: var(--red); }
+  .ma-signal-pill.neutral { background: var(--bg-warm); border: 1px solid var(--border); color: var(--text-dim); }
+  .ratings-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; gap: 1px; margin-bottom: 8px; }
+  .ratings-bar-seg { flex-shrink: 0; transition: flex 0.6s ease; }
+  .ratings-bar-seg.strong-buy  { background: var(--green); }
+  .ratings-bar-seg.buy        { background: rgba(45,138,86,0.5); }
+  .ratings-bar-seg.hold       { background: var(--accent); opacity: 0.45; }
+  .ratings-bar-seg.sell       { background: rgba(196,77,86,0.5); }
+  .ratings-bar-seg.strong-sell { background: var(--red); }
+  .ratings-legend { display: flex; gap: 14px; flex-wrap: wrap; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--text-dim); }
+  .ratings-legend-item { display: flex; align-items: center; gap: 5px; }
+  .ratings-legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .comment-box { background: var(--accent-lt); border: 1px solid var(--accent-md); border-left: 3px solid var(--accent); border-radius: 12px; padding: 26px 28px; }
+  .comment-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
+  .comment-text { font-family: 'Lora', serif; font-size: 15px; line-height: 1.85; font-style: italic; }
+  .news-list { display: flex; flex-direction: column; }
+  .news-item { display: flex; flex-direction: column; gap: 6px; padding: 20px 24px; border-bottom: 1px solid var(--border-light); transition: background 0.15s; text-decoration: none; color: inherit; }
+  .news-item:last-child { border-bottom: none; }
+  .news-item:hover { background: var(--bg-warm); }
+  .news-title { font-size: 14px; font-weight: 500; line-height: 1.5; }
+  .news-item:hover .news-title { color: var(--accent); }
+  .news-meta { display: flex; align-items: center; gap: 10px; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-dim); flex-wrap: wrap; }
+  .news-source { color: var(--accent); }
+  .news-summary { font-size: 12px; color: var(--text-secondary); line-height: 1.6; margin-top: 2px; }
+  .back-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.5px;
+    color: var(--text-dim); text-decoration: none; margin-bottom: 24px; margin-top: 20px; transition: color 0.15s;
+  }
+  .back-link:hover { color: var(--accent); }
+  .back-link svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-width: 768px) {
+    .header-top { flex-direction: column; }
+    .price-block { text-align: left; }
+    .change-row { justify-content: flex-start; }
+    .current-price { font-size: 36px; }
+    .chart-stats { display: none; }
+    .indicators-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 480px) { .indicators-grid { grid-template-columns: 1fr; } }
+{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <a href="/" class="back-link">
+    <svg viewBox="0 0 12 12"><polyline points="8,2 4,6 8,10"/></svg>
+    返回看板
+  </a>
+
+  <header class="detail-header">
+    <div class="header-top">
+      <div class="ticker-block">
+        <div class="ticker-icon">{{ stock.ticker[:4] }}</div>
+        <div class="ticker-info">
+          <h1>{{ stock.name }}</h1>
+          <div class="sub">
+            <span>{{ stock.ticker }}</span>
+            {% if stock.sector %}
+            <span class="sub-sep">·</span><span>{{ stock.sector }}</span>
+            {% endif %}
+            {% if stock.tag %}
+            <span class="sub-sep">·</span><span style="color:var(--accent);">{{ stock.tag }}</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="price-block">
+        {% if summary and summary.current_price %}
+        <div class="current-price"><span class="dollar">$</span>{{ "%.2f" | format(summary.current_price) }}</div>
+        <div class="change-row">
+          {% if summary.daily_change >= 0 %}
+          <span class="badge badge-green" style="font-size:14px;padding:6px 14px;">+{{ "%.2f" | format(summary.daily_change) }}%</span>
+          {% else %}
+          <span class="badge badge-red" style="font-size:14px;padding:6px 14px;">{{ "%.2f" | format(summary.daily_change) }}%</span>
+          {% endif %}
+          <span class="badge badge-neutral">Week: {% if summary.weekly_change >= 0 %}+{% endif %}{{ "%.2f" | format(summary.weekly_change) }}%</span>
+          {% if summary.streak %}
+          <span class="streak-pill {% if '跌' in summary.streak %}down{% endif %}">{{ summary.streak }}</span>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <div class="period-bar">
+    <span class="period-label">周期</span>
+    <a href="?period=1w" class="period-btn {% if period == '1w' %}active{% endif %}">1W</a>
+    <a href="?period=1m" class="period-btn {% if period == '1m' %}active{% endif %}">1M</a>
+    <a href="?period=3m" class="period-btn {% if period == '3m' %}active{% endif %}">3M</a>
+  </div>
+
+  <!-- TECHNICAL ANALYSIS -->
+  {% if ta %}
+  <section class="section">
+    <div class="section-label">00 &nbsp; 技术面分析</div>
+
+    <!-- Score + Summary -->
+    <div class="card" style="padding: 28px; margin-bottom: 16px; border-left: 4px solid {% if ta.technicalScore >= 75 %}var(--green){% elif ta.technicalScore >= 50 %}var(--accent){% elif ta.technicalScore >= 30 %}var(--gold){% else %}var(--red){% endif %};">
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 16px;">
+        <div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);margin-bottom:8px;">技术面评分</div>
+          <div style="font-family:'DM Mono',monospace;font-size:42px;font-weight:600;line-height:1;color:{% if ta.technicalScore >= 75 %}var(--green){% elif ta.technicalScore >= 50 %}var(--accent){% elif ta.technicalScore >= 30 %}var(--gold){% else %}var(--red){% endif %};">
+            {{ ta.technicalScore }}
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          {% if ta.indicators.ma20 %}<span class="badge badge-neutral">MA20: ${{ "%.2f" | format(ta.indicators.ma20) }}</span>{% endif %}
+          {% if ta.indicators.ma50 %}<span class="badge badge-neutral">MA50: ${{ "%.2f" | format(ta.indicators.ma50) }}</span>{% endif %}
+          {% if ta.indicators.ma200 %}<span class="badge badge-neutral">MA200: ${{ "%.2f" | format(ta.indicators.ma200) }}</span>{% endif %}
+          {% if ta.indicators.volumeRatio %}<span class="badge badge-neutral">Vol: {{ ta.indicators.volumeRatio }}x</span>{% endif %}
+        </div>
+      </div>
+      <!-- Score bar -->
+      <div style="height:6px;border-radius:3px;background:var(--border);margin-bottom:16px;">
+        <div style="height:100%;width:{{ ta.technicalScore }}%;border-radius:3px;background:{% if ta.technicalScore >= 75 %}var(--green){% elif ta.technicalScore >= 50 %}var(--accent){% elif ta.technicalScore >= 30 %}var(--gold){% else %}var(--red){% endif %};"></div>
+      </div>
+      <div style="font-size:13px;color:var(--text-secondary);line-height:1.7;">{{ ta.finalSummary }}</div>
+    </div>
+
+    <!-- 4 Analysis Cards -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:14px;margin-bottom:16px;">
+
+      <!-- Trend -->
+      <div class="card" style="padding:20px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <div style="width:10px;height:10px;border-radius:50%;background:{% if ta.trend.status == 'uptrend' %}var(--green){% elif ta.trend.status == 'downtrend' %}var(--red){% else %}var(--gold){% endif %};"></div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);">趋势 (35%)</div>
+        </div>
+        <div style="font-family:'Lora',serif;font-size:18px;font-weight:600;margin-bottom:8px;color:{% if ta.trend.status == 'uptrend' %}var(--green){% elif ta.trend.status == 'downtrend' %}var(--red){% else %}var(--gold){% endif %};">
+          {% if ta.trend.status == 'uptrend' %}上升趋势{% elif ta.trend.status == 'downtrend' %}下行趋势{% else %}震荡整理{% endif %}
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;">{{ ta.trend.summary }}</div>
+      </div>
+
+      <!-- Structure -->
+      <div class="card" style="padding:20px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <div style="width:10px;height:10px;border-radius:50%;background:{% if ta.structure.status == 'breakout' %}var(--green){% elif ta.structure.status == 'breakdown' %}var(--red){% elif ta.structure.status == 'pullback' %}var(--gold){% else %}var(--accent){% endif %};"></div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);">结构 (25%)</div>
+        </div>
+        <div style="font-family:'Lora',serif;font-size:18px;font-weight:600;margin-bottom:8px;color:{% if ta.structure.status == 'breakout' %}var(--green){% elif ta.structure.status == 'breakdown' %}var(--red){% elif ta.structure.status == 'pullback' %}var(--gold){% else %}var(--accent){% endif %};">
+          {% if ta.structure.status == 'breakout' %}突破{% elif ta.structure.status == 'breakdown' %}破位{% elif ta.structure.status == 'pullback' %}回撤{% else %}箱体{% endif %}
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;">{{ ta.structure.summary }}</div>
+      </div>
+
+      <!-- Volume -->
+      <div class="card" style="padding:20px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <div style="width:10px;height:10px;border-radius:50%;background:{% if ta.volumeConfirmation.status == 'confirmed' %}var(--green){% elif ta.volumeConfirmation.status == 'divergent' %}var(--red){% else %}var(--text-dim){% endif %};"></div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);">量能 (20%)</div>
+        </div>
+        <div style="font-family:'Lora',serif;font-size:18px;font-weight:600;margin-bottom:8px;color:{% if ta.volumeConfirmation.status == 'confirmed' %}var(--green){% elif ta.volumeConfirmation.status == 'divergent' %}var(--red){% else %}var(--text-secondary){% endif %};">
+          {% if ta.volumeConfirmation.status == 'confirmed' %}确认{% elif ta.volumeConfirmation.status == 'divergent' %}背离{% else %}中性{% endif %}
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;">{{ ta.volumeConfirmation.summary }}</div>
+      </div>
+
+      <!-- Risk -->
+      <div class="card" style="padding:20px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <div style="width:10px;height:10px;border-radius:50%;background:var(--gold);"></div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);">风险边界 (20%)</div>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:8px;">
+          {% if ta.riskLevel.supportLevel %}
+          <div><span style="font-size:11px;color:var(--green);">支撑</span><br><span style="font-family:'DM Mono',monospace;font-weight:500;">${{ "%.2f" | format(ta.riskLevel.supportLevel) }}</span></div>
+          {% endif %}
+          {% if ta.riskLevel.resistanceLevel %}
+          <div><span style="font-size:11px;color:var(--red);">阻力</span><br><span style="font-family:'DM Mono',monospace;font-weight:500;">${{ "%.2f" | format(ta.riskLevel.resistanceLevel) }}</span></div>
+          {% endif %}
+        </div>
+        <div style="font-size:11px;color:var(--gold);margin-bottom:6px;">{{ ta.riskLevel.stopZone }}</div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;">{{ ta.riskLevel.summary }}</div>
+      </div>
+    </div>
+
+    <!-- Action by Regime -->
+    <div class="card" style="padding:22px;">
+      <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);margin-bottom:14px;">不同市场状态下的操作建议</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+        {% for regime, label, color in [('offensive','进攻','--green'),('balanced','平衡','--accent'),('defensive','防守','--red')] %}
+        <div style="text-align:center;padding:16px;background:var(--bg-warm);border-radius:10px;border:1px solid var(--border-light);">
+          <div style="font-size:11px;color:var({{ color }});font-weight:500;margin-bottom:8px;">{{ label }}</div>
+          {% set act = ta.actionByRegime[regime] %}
+          <div style="font-family:'DM Mono',monospace;font-size:18px;font-weight:600;color:{% if act in ('buy','add') %}var(--green){% elif act in ('reduce','avoid') %}var(--red){% else %}var(--accent){% endif %};">
+            {{ act | upper }}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% if ta.indicators.high52wDistancePct is not none %}
+      <div style="margin-top:12px;display:flex;gap:16px;font-size:11px;color:var(--text-dim);font-family:'DM Mono',monospace;">
+        <span>52周高点: -{{ ta.indicators.high52wDistancePct }}%</span>
+        <span>52周低点: +{{ ta.indicators.low52wDistancePct }}%</span>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- FUNDAMENTAL ANALYSIS -->
+  {% if fa and fa.fundamentalScore > 0 %}
+  <section class="section">
+    <div class="section-label">00b &nbsp; 基本面分析</div>
+
+    {% set fa_color = "var(--green)" if fa.rating == "strong" else "var(--accent)" if fa.rating == "good" else "var(--gold)" if fa.rating == "neutral" else "var(--red)" %}
+
+    <!-- Score + Summary Header -->
+    <div class="card" style="padding: 28px; margin-bottom: 16px; border-left: 4px solid {{ fa_color }};">
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 16px;">
+        <div>
+          <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);margin-bottom:8px;">基本面评分</div>
+          <div style="display:flex;align-items:baseline;gap:12px;">
+            <span style="font-family:'DM Mono',monospace;font-size:42px;font-weight:600;line-height:1;color:{{ fa_color }};">{{ fa.fundamentalScore }}</span>
+            {% set rating_cn = "优秀" if fa.rating == "strong" else "良好" if fa.rating == "good" else "中性" if fa.rating == "neutral" else "较弱" %}
+            <span style="font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:{{ fa_color }};">{{ rating_cn }}</span>
+          </div>
+        </div>
+      </div>
+      <!-- Score bar -->
+      <div style="height:6px;border-radius:3px;background:var(--border);margin-bottom:16px;">
+        <div style="height:100%;width:{{ fa.fundamentalScore }}%;border-radius:3px;background:{{ fa_color }};"></div>
+      </div>
+      <div style="font-size:13px;color:var(--text-secondary);line-height:1.7;">{{ fa.finalSummary }}</div>
+    </div>
+
+    <!-- 6 Pillar Cards -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px;margin-bottom:16px;">
+      {% set pillar_list = [
+        ("businessQuality", "业务质量", "25%"),
+        ("growthQuality", "增长质量", "20%"),
+        ("profitability", "盈利能力", "15%"),
+        ("cashFlow", "现金流", "15%"),
+        ("balanceSheet", "资产负债", "15%"),
+        ("valuation", "估值水平", "10%"),
+      ] %}
+      {% for key, label, weight in pillar_list %}
+      {% set p = fa.pillars[key] %}
+      {% set p_color = "var(--green)" if p.score >= 70 else "var(--accent)" if p.score >= 50 else "var(--gold)" if p.score >= 35 else "var(--red)" %}
+      <div class="card" style="padding:20px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div style="width:10px;height:10px;border-radius:50%;background:{{ p_color }};"></div>
+            <span style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);">{{ label }} ({{ weight }})</span>
+          </div>
+          <span style="font-family:'DM Mono',monospace;font-size:18px;font-weight:600;color:{{ p_color }};">{{ p.score | int }}</span>
+        </div>
+        <!-- Mini bar -->
+        <div style="height:4px;border-radius:2px;background:var(--border);margin-bottom:10px;">
+          <div style="height:100%;width:{{ p.score }}%;border-radius:2px;background:{{ p_color }};"></div>
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;">{{ p.summary }}</div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Catalysts & Risks -->
+    {% if fa.catalysts or fa.risks %}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div class="card" style="padding:20px;">
+        <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--green);margin-bottom:12px;">催化剂</div>
+        {% if fa.catalysts %}
+        {% for c in fa.catalysts %}
+        <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;">
+          <span style="color:var(--green);font-size:14px;line-height:1;">+</span>
+          <span style="font-size:12px;color:var(--text-secondary);line-height:1.5;">{{ c }}</span>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div style="font-size:12px;color:var(--text-dim);">暂未识别到明显催化剂</div>
+        {% endif %}
+      </div>
+      <div class="card" style="padding:20px;">
+        <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--red);margin-bottom:12px;">风险因素</div>
+        {% if fa.risks %}
+        {% for r in fa.risks %}
+        <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;">
+          <span style="color:var(--red);font-size:14px;line-height:1;">!</span>
+          <span style="font-size:12px;color:var(--text-secondary);line-height:1.5;">{{ r }}</span>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div style="font-size:12px;color:var(--text-dim);">暂未识别到明显风险</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+  </section>
+  {% endif %}
+
+  <!-- PRICE CHART -->
+  <section class="section">
+    <div class="section-label">01 &nbsp; 价格走势</div>
+    <div class="card">
+      <div class="chart-wrapper">
+        <div class="chart-header">
+          <div class="chart-title">{{ stock.ticker }} · OHLC</div>
+          <div class="chart-stats">
+            {% if prices %}
+            {% set period_high = prices | map(attribute='high') | max %}
+            {% set period_low  = prices | map(attribute='low')  | min %}
+            <div class="chart-stat"><div class="chart-stat-val">${{ "%.2f" | format(period_high) }}</div><div class="chart-stat-lbl">高</div></div>
+            <div class="chart-stat"><div class="chart-stat-val">${{ "%.2f" | format(period_low) }}</div><div class="chart-stat-lbl">低</div></div>
+            {% endif %}
+            {% if summary and summary.ma5 %}
+            <div class="chart-stat"><div class="chart-stat-val">${{ "%.2f" | format(summary.ma5) }}</div><div class="chart-stat-lbl">MA5</div></div>
+            {% endif %}
+            {% if summary and summary.ma20 %}
+            <div class="chart-stat"><div class="chart-stat-val">${{ "%.2f" | format(summary.ma20) }}</div><div class="chart-stat-lbl">MA20</div></div>
+            {% endif %}
+          </div>
+        </div>
+        <div class="chart-area"><canvas id="priceChart"></canvas></div>
+        <div class="chart-divider"></div>
+        <div class="volume-area"><canvas id="volumeChart"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TECHNICAL INDICATORS -->
+  {% if summary %}
+  <section class="section">
+    <div class="section-label">02 &nbsp; 技术指标</div>
+    <div class="indicators-grid">
+      {% for ma_key, ma_label in [('ma5', 'MA 5'), ('ma20', 'MA 20'), ('ma60', 'MA 60')] %}
+      <div class="indicator-card">
+        <div class="indicator-name">{{ ma_label }}</div>
+        {% if summary[ma_key] %}
+        <div class="indicator-value {% if summary.current_price > summary[ma_key] %}green{% else %}red{% endif %}">${{ "%.2f" | format(summary[ma_key]) }}</div>
+        <div class="indicator-sub">Price {% if summary.current_price > summary[ma_key] %}above{% else %}below{% endif %} {{ ma_label }}</div>
+        {% else %}
+        <div class="indicator-value muted">N/A</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+
+      <div class="indicator-card">
+        <div class="indicator-name">RSI 14</div>
+        {% if summary.rsi %}
+        {% set rsi = summary.rsi %}
+        <div class="indicator-value {% if rsi > 70 %}red{% elif rsi < 30 %}green{% endif %}">{{ "%.1f" | format(rsi) }}</div>
+        <div class="indicator-sub">{% if rsi > 70 %}超买{% elif rsi < 30 %}超卖{% else %}中性{% endif %}</div>
+        <div class="rsi-gauge">
+          <div class="rsi-track">
+            <div class="rsi-fill {% if rsi > 70 %}overbought{% elif rsi < 30 %}oversold{% endif %}" style="width: {{ rsi }}%;"></div>
+          </div>
+          <div class="rsi-zones"><span>30</span><span>中性</span><span>70</span></div>
+        </div>
+        {% else %}
+        <div class="indicator-value muted">N/A</div>
+        {% endif %}
+      </div>
+
+      <div class="indicator-card">
+        <div class="indicator-name">MACD</div>
+        {% if summary.macd and summary.macd.macd is not none %}
+        <div class="indicator-value {% if summary.macd.macd > 0 %}green{% else %}red{% endif %}">{{ "%.3f" | format(summary.macd.macd) }}</div>
+        <div class="indicator-sub">{% if summary.macd.macd > 0 %}多头{% else %}空头{% endif %} · Sig: {{ "%.3f" | format(summary.macd.signal) }}</div>
+        {% else %}
+        <div class="indicator-value muted">N/A</div>
+        {% endif %}
+      </div>
+
+      <div class="indicator-card">
+        <div class="indicator-name">MA Crossover Signals</div>
+        {% if summary.ma_signals %}
+        <div style="margin-top: 4px;">
+          <div class="ma-signals">
+            {% for sig in summary.ma_signals %}
+            <span class="ma-signal-pill {% if '突破' in sig %}bull{% elif '跌破' in sig %}bear{% else %}neutral{% endif %}">{{ sig }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        {% else %}
+        <div class="indicator-value muted" style="font-size:14px;margin-top:8px;">无信号</div>
+        {% endif %}
+        <div class="indicator-sub" style="margin-top:12px;">
+          成交量: {% if summary.volume_trend == 'high' %}<span style="color:var(--green)">放量</span>{% elif summary.volume_trend == 'low' %}<span style="color:var(--red)">缩量</span>{% else %}正常{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- KEY METRICS -->
+  {% if ratings %}
+  <section class="section">
+    <div class="section-label">03 &nbsp; 关键指标</div>
+    <div class="metrics-grid">
+      {% if ratings.target_mean %}
+      <div class="metric-card">
+        <div class="metric-label">分析师目标价</div>
+        <div class="metric-value gold">${{ "%.0f" | format(ratings.target_mean) }}</div>
+        <div class="metric-sub">{% if ratings.target_low and ratings.target_high %}${{ "%.0f" | format(ratings.target_low) }} – ${{ "%.0f" | format(ratings.target_high) }}{% endif %}</div>
+      </div>
+      {% endif %}
+      {% if ratings.short_interest %}
+      <div class="metric-card">
+        <div class="metric-label">做空比例</div>
+        <div class="metric-value {% if ratings.short_interest > 20 %}red{% elif ratings.short_interest > 10 %}gold{% else %}green{% endif %}">{{ "%.1f" | format(ratings.short_interest) }}%</div>
+      </div>
+      {% endif %}
+      {% if ratings.pe_ratio %}
+      <div class="metric-card">
+        <div class="metric-label">PE (TTM)</div>
+        <div class="metric-value {% if ratings.pe_ratio > 100 %}red{% elif ratings.pe_ratio > 50 %}gold{% else %}green{% endif %}">{{ "%.1f" | format(ratings.pe_ratio) }}</div>
+      </div>
+      {% endif %}
+      {% if ratings.ps_ratio %}
+      <div class="metric-card">
+        <div class="metric-label">PS (TTM)</div>
+        <div class="metric-value {% if ratings.ps_ratio > 50 %}red{% elif ratings.ps_ratio > 20 %}gold{% else %}green{% endif %}">{{ "%.1f" | format(ratings.ps_ratio) }}</div>
+      </div>
+      {% endif %}
+      {% if ratings.week52_high and ratings.week52_low %}
+      <div class="metric-card">
+        <div class="metric-label">52周区间</div>
+        <div class="metric-value" style="font-size: 16px;">${{ "%.2f" | format(ratings.week52_low) }} – ${{ "%.2f" | format(ratings.week52_high) }}</div>
+        {% if summary and summary.current_price %}
+        {% set range52 = ratings.week52_high - ratings.week52_low %}
+        {% if range52 > 0 %}
+        <div class="metric-sub">At {{ "%.0f" | format(((summary.current_price - ratings.week52_low) / range52) * 100) }}%</div>
+        {% endif %}
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if summary and summary.ma200 %}
+      <div class="metric-card">
+        <div class="metric-label">MA200</div>
+        <div class="metric-value {% if summary.current_price > summary.ma200 %}green{% else %}red{% endif %}">${{ "%.2f" | format(summary.ma200) }}</div>
+        <div class="metric-sub">{% if summary.current_price > summary.ma200 %}上方 · 多头{% else %}下方 · 空头{% endif %}</div>
+      </div>
+      {% endif %}
+      {% if ratings.next_earnings %}
+      <div class="metric-card">
+        <div class="metric-label">下次财报</div>
+        <div class="metric-value gold" style="font-size:16px;">{{ ratings.next_earnings }}</div>
+      </div>
+      {% endif %}
+
+      {% set total_ratings = (ratings.strong_buy or 0) + (ratings.buy or 0) + (ratings.hold or 0) + (ratings.sell or 0) + (ratings.strong_sell or 0) %}
+      {% if total_ratings > 0 %}
+      <div class="metric-card" style="grid-column: span 2; text-align: left;">
+        <div class="metric-label" style="margin-bottom:16px;">分析师评级 · {{ total_ratings }}</div>
+        <div class="ratings-bar">
+          {% if ratings.strong_buy %}<div class="ratings-bar-seg strong-buy" style="flex: {{ ratings.strong_buy }};"></div>{% endif %}
+          {% if ratings.buy %}<div class="ratings-bar-seg buy" style="flex: {{ ratings.buy }};"></div>{% endif %}
+          {% if ratings.hold %}<div class="ratings-bar-seg hold" style="flex: {{ ratings.hold }};"></div>{% endif %}
+          {% if ratings.sell %}<div class="ratings-bar-seg sell" style="flex: {{ ratings.sell }};"></div>{% endif %}
+          {% if ratings.strong_sell %}<div class="ratings-bar-seg strong-sell" style="flex: {{ ratings.strong_sell }};"></div>{% endif %}
+        </div>
+        <div class="ratings-legend">
+          {% if ratings.strong_buy %}<div class="ratings-legend-item"><div class="ratings-legend-dot" style="background:var(--green);"></div>强买 {{ ratings.strong_buy }}</div>{% endif %}
+          {% if ratings.buy %}<div class="ratings-legend-item"><div class="ratings-legend-dot" style="background:rgba(45,138,86,0.5);"></div>买入 {{ ratings.buy }}</div>{% endif %}
+          {% if ratings.hold %}<div class="ratings-legend-item"><div class="ratings-legend-dot" style="background:var(--accent);opacity:0.5;"></div>持有 {{ ratings.hold }}</div>{% endif %}
+          {% if ratings.sell %}<div class="ratings-legend-item"><div class="ratings-legend-dot" style="background:rgba(196,77,86,0.5);"></div>卖出 {{ ratings.sell }}</div>{% endif %}
+          {% if ratings.strong_sell %}<div class="ratings-legend-item"><div class="ratings-legend-dot" style="background:var(--red);"></div>强卖 {{ ratings.strong_sell }}</div>{% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- AI COMMENT -->
+  {% if summary and summary.comment %}
+  <section class="section">
+    <div class="section-label">04 &nbsp; 智能点评</div>
+    <div class="comment-box">
+      <div class="comment-label">自动生成 · 仅供参考</div>
+      <div class="comment-text">{{ summary.comment }}</div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- SUPPORT / RESISTANCE -->
+  {% if summary and summary.support_resistance %}
+  <section class="section">
+    <div class="section-label">05 &nbsp; 支撑与阻力</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+      <div class="card" style="padding: 20px;">
+        <div style="font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #2d8a56; margin-bottom: 12px;">支撑</div>
+        {% for s in summary.support_resistance.support %}
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eef0f3;">
+          <span style="font-size: 13px; color: #6b7280;">{{ s.label }}</span>
+          <span style="font-family: 'DM Mono', monospace; font-weight: 500; color: #2d8a56;">${{ "%.2f" | format(s.level) }}</span>
+        </div>
+        {% endfor %}
+        {% if not summary.support_resistance.support %}
+        <div style="font-size: 13px; color: #9ca3af;">None detected</div>
+        {% endif %}
+      </div>
+      <div class="card" style="padding: 20px;">
+        <div style="font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #c44d56; margin-bottom: 12px;">阻力</div>
+        {% for r in summary.support_resistance.resistance %}
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eef0f3;">
+          <span style="font-size: 13px; color: #6b7280;">{{ r.label }}</span>
+          <span style="font-family: 'DM Mono', monospace; font-weight: 500; color: #c44d56;">${{ "%.2f" | format(r.level) }}</span>
+        </div>
+        {% endfor %}
+        {% if not summary.support_resistance.resistance %}
+        <div style="font-size: 13px; color: #9ca3af;">None detected</div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- SCENARIOS -->
+  {% if summary and summary.scenarios %}
+  <section class="section">
+    <div class="section-label">06 &nbsp; 走势预判</div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;">
+      {% for sc in summary.scenarios %}
+      <div class="card" style="padding: 24px; border-left: 3px solid {% if sc.css_class == 'bull' %}#2d8a56{% elif sc.css_class == 'bear' %}#c44d56{% else %}#4a6fa5{% endif %};">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <span style="font-family: 'Lora', serif; font-size: 18px; font-weight: 600; color: {% if sc.css_class == 'bull' %}#2d8a56{% elif sc.css_class == 'bear' %}#c44d56{% else %}#4a6fa5{% endif %};">{{ sc.name }}</span>
+          <span style="font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 600; color: {% if sc.css_class == 'bull' %}#2d8a56{% elif sc.css_class == 'bear' %}#c44d56{% else %}#4a6fa5{% endif %};">{{ sc.probability }}%</span>
+        </div>
+        <div style="height: 4px; background: #eef0f3; border-radius: 2px; margin-bottom: 14px; overflow: hidden;">
+          <div style="height: 100%; width: {{ sc.probability }}%; background: {% if sc.css_class == 'bull' %}#2d8a56{% elif sc.css_class == 'bear' %}#c44d56{% else %}#4a6fa5{% endif %}; border-radius: 2px;"></div>
+        </div>
+        <div style="font-size: 13px; color: #6b7280; line-height: 1.7;">{{ sc.description }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- ADVICE -->
+  {% if summary and summary.advice %}
+  <section class="section">
+    <div class="section-label">07 &nbsp; 操作建议</div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+      {% for a in summary.advice %}
+      <div class="card" style="padding: 22px;">
+        <div style="font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: #9ca3af; margin-bottom: 6px;">{{ a.type }}</div>
+        <div style="font-family: 'Lora', serif; font-size: 16px; font-weight: 600; margin-bottom: 8px;">{{ a.action }}</div>
+        <div style="font-size: 13px; color: #6b7280; line-height: 1.7;">{{ a.detail }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div style="margin-top: 12px; padding: 12px 16px; background: #fef9ee; border: 1px solid #f0dfa0; border-radius: 8px; font-size: 12px; color: #92700c;">
+      以上建议基于技术面自动生成，仅供参考，不构成投资建议。
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- BETA & CATALYST -->
+  {% if beta_data or catalyst %}
+  <section class="section">
+    <div class="section-label">08 &nbsp; Beta与催化剂</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+      {% if beta_data and beta_data.beta %}
+      <div class="card" style="padding: 22px;">
+        <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);margin-bottom:12px;">Beta vs SPY (1Y)</div>
+        <div style="font-family:'DM Mono',monospace;font-size:32px;font-weight:600;color:{% if beta_data.beta >= 5 %}var(--red){% elif beta_data.beta >= 3 %}var(--gold){% else %}var(--green){% endif %};">{{ "%.2f" | format(beta_data.beta) }}x</div>
+        <div style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;">
+          {% if beta_data.volatility %}<div style="font-size:12px;color:var(--text-dim);">Vol: {{ beta_data.volatility }}%</div>{% endif %}
+          {% if beta_data.big_days_5pct %}<div style="font-size:12px;color:var(--text-dim);">5%+ days: {{ beta_data.big_days_5pct }}</div>{% endif %}
+          {% if beta_data.max_gain %}<div style="font-size:12px;color:var(--green);">Max gain: +{{ beta_data.max_gain }}%</div>{% endif %}
+          {% if beta_data.max_loss %}<div style="font-size:12px;color:var(--red);">Max loss: {{ beta_data.max_loss }}%</div>{% endif %}
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:var(--text-dim);">
+          {% if beta_data.beta >= 5 %}高Beta - 激进成长
+          {% elif beta_data.beta >= 3 %}中Beta - 中等风险
+          {% elif beta_data.beta >= 1.5 %}中低Beta - 均衡
+          {% else %}低Beta - 防御{% endif %}
+        </div>
+      </div>
+      {% endif %}
+      {% if catalyst %}
+      <div class="card" style="padding: 22px; border-left: 3px solid var(--gold);">
+        <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin-bottom:12px;">即将到来的催化剂</div>
+        <div style="font-family:'Lora',serif;font-size:18px;font-weight:600;margin-bottom:8px;">{{ catalyst.desc }}</div>
+        <div style="font-family:'DM Mono',monospace;font-size:14px;color:var(--text-secondary);">{{ catalyst.date }}</div>
+        <div style="margin-top:12px;">
+          {% if catalyst.days_until >= 0 %}
+          <span class="badge badge-gold" style="font-size:14px;padding:6px 14px;">还有 {{ catalyst.days_until }} 天</span>
+          {% else %}
+          <span class="badge badge-neutral">已过去</span>
+          {% endif %}
+        </div>
+      </div>
+      {% elif beta_data %}
+      <div class="card" style="padding: 22px;">
+        <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);margin-bottom:12px;">Catalyst</div>
+        <div style="font-size:14px;color:var(--text-dim);padding:20px 0;">暂无催化剂</div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- BOLLINGER BANDS & TREND -->
+  {% if summary and summary.bollinger and summary.bollinger.upper %}
+  <section class="section">
+    <div class="section-label">09 &nbsp; 布林带与趋势</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+      <div class="card" style="padding: 22px;">
+        <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);margin-bottom:12px;">布林带 (20, 2σ)</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;"><span style="font-size:12px;color:var(--red);">Upper</span><span style="font-family:'DM Mono',monospace;font-weight:500;">${{ "%.2f" | format(summary.bollinger.upper) }}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="font-size:12px;color:var(--accent);">Middle</span><span style="font-family:'DM Mono',monospace;font-weight:500;">${{ "%.2f" | format(summary.bollinger.middle) }}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span style="font-size:12px;color:var(--green);">Lower</span><span style="font-family:'DM Mono',monospace;font-weight:500;">${{ "%.2f" | format(summary.bollinger.lower) }}</span></div>
+        </div>
+        <div style="margin-top:12px;">
+          <div style="height:6px;background:var(--border);border-radius:3px;position:relative;">
+            <div style="position:absolute;left:{{ summary.bollinger.position }}%;top:-3px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid #fff;box-shadow:var(--shadow-sm);transform:translateX(-50%);"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:10px;color:var(--text-dim);font-family:'DM Mono',monospace;">
+            <span>Lower</span><span>{{ summary.bollinger.signal }}</span><span>Upper</span>
+          </div>
+        </div>
+      </div>
+      {% if summary.trend_alignment %}
+      <div class="card" style="padding: 22px;">
+        <div style="font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);margin-bottom:12px;">MA趋势对齐</div>
+        <div style="font-family:'Lora',serif;font-size:22px;font-weight:600;margin-bottom:8px;color:{% if summary.trend_alignment.signal == 'bullish' %}var(--green){% elif summary.trend_alignment.signal == 'bearish' %}var(--red){% else %}var(--accent){% endif %};">
+          {{ summary.trend_alignment.pattern }}
+        </div>
+        <div style="font-size:13px;color:var(--text-secondary);line-height:1.7;">{{ summary.trend_alignment.description }}</div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+          {% if summary.ma5 %}<span class="badge badge-neutral">MA5: ${{ "%.2f" | format(summary.ma5) }}</span>{% endif %}
+          {% if summary.ma20 %}<span class="badge badge-neutral">MA20: ${{ "%.2f" | format(summary.ma20) }}</span>{% endif %}
+          {% if summary.ma60 %}<span class="badge badge-neutral">MA60: ${{ "%.2f" | format(summary.ma60) }}</span>{% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- MONEY FLOW -->
+  {% if money_flow %}
+  <section class="section">
+    <div class="section-label">10 &nbsp; 资金流向(10日)</div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 16px;">
+      <div class="metric-card">
+        <div class="metric-label">OBV Trend</div>
+        <div class="metric-value {% if money_flow.obv_trend == '流入' %}green{% elif money_flow.obv_trend == '流出' %}red{% endif %}">{{ money_flow.obv_trend }}</div>
+        <div class="metric-sub">{{ money_flow.obv_change_pct }}% change</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Volume</div>
+        <div class="metric-value {% if money_flow.volume_label == '放量' %}green{% elif money_flow.volume_label == '缩量' %}red{% endif %}">{{ money_flow.volume_label }}</div>
+        <div class="metric-sub">Ratio: {{ money_flow.volume_ratio }}x</div>
+      </div>
+      {% if money_flow.mfi is not none %}
+      <div class="metric-card">
+        <div class="metric-label">MFI (14)</div>
+        <div class="metric-value {% if money_flow.mfi >= 80 %}red{% elif money_flow.mfi <= 20 %}green{% endif %}">{{ "%.1f" | format(money_flow.mfi) }}</div>
+        <div class="metric-sub">{{ money_flow.mfi_signal }}</div>
+      </div>
+      {% endif %}
+    </div>
+    {% if money_flow.daily_flows %}
+    <div class="card" style="padding:20px;">
+      <div style="display:flex;gap:4px;align-items:flex-end;height:80px;">
+        {% for f in money_flow.daily_flows %}
+        {% set max_vol = money_flow.daily_flows | map(attribute='volume') | max %}
+        {% set bar_h = (f.volume / max_vol * 70) if max_vol > 0 else 10 %}
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;">
+          <div style="width:100%;height:{{ bar_h }}px;border-radius:3px 3px 0 0;background:{% if f.flow_type == 'in' %}var(--green-md){% elif f.flow_type == 'out' %}var(--red-md){% else %}var(--border){% endif %};"></div>
+          <div style="font-size:8px;color:var(--text-dim);font-family:'DM Mono',monospace;transform:rotate(-45deg);white-space:nowrap;">{{ f.date[-5:] }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      <div style="display:flex;gap:16px;margin-top:12px;font-size:11px;color:var(--text-dim);">
+        <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--green-md);margin-right:4px;"></span>流入</span>
+        <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--red-md);margin-right:4px;"></span>流出</span>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <!-- FUNDAMENTALS -->
+  {% if fundamentals %}
+  <section class="section">
+    <div class="section-label">11 &nbsp; 财务数据</div>
+    <div class="metrics-grid" style="margin-bottom:16px;">
+      {% if fundamentals.info and fundamentals.info.market_cap %}
+      <div class="metric-card">
+        <div class="metric-label">市值</div>
+        <div class="metric-value">{{ format_number(fundamentals.info.market_cap) }}</div>
+      </div>
+      {% endif %}
+      {% if fundamentals.info and fundamentals.info.forward_pe %}
+      <div class="metric-card">
+        <div class="metric-label">远期PE</div>
+        <div class="metric-value {% if fundamentals.info.forward_pe > 50 %}red{% elif fundamentals.info.forward_pe > 25 %}gold{% else %}green{% endif %}">{{ "%.1f" | format(fundamentals.info.forward_pe) }}</div>
+      </div>
+      {% endif %}
+      {% if fundamentals.info and fundamentals.info.price_to_book %}
+      <div class="metric-card">
+        <div class="metric-label">市净率</div>
+        <div class="metric-value">{{ "%.1f" | format(fundamentals.info.price_to_book) }}</div>
+      </div>
+      {% endif %}
+      {% if fundamentals.cash_flow and fundamentals.cash_flow.free_cash_flow %}
+      <div class="metric-card">
+        <div class="metric-label">自由现金流</div>
+        <div class="metric-value {% if fundamentals.cash_flow.free_cash_flow > 0 %}green{% else %}red{% endif %}">{{ format_number(fundamentals.cash_flow.free_cash_flow) }}</div>
+      </div>
+      {% endif %}
+      {% if fundamentals.balance_sheet and fundamentals.balance_sheet.cash_and_equivalents %}
+      <div class="metric-card">
+        <div class="metric-label">现金</div>
+        <div class="metric-value green">{{ format_number(fundamentals.balance_sheet.cash_and_equivalents) }}</div>
+      </div>
+      {% endif %}
+      {% if fundamentals.balance_sheet and fundamentals.balance_sheet.total_debt %}
+      <div class="metric-card">
+        <div class="metric-label">总负债</div>
+        <div class="metric-value red">{{ format_number(fundamentals.balance_sheet.total_debt) }}</div>
+      </div>
+      {% endif %}
+    </div>
+    {% if fundamentals.quarterly_financials %}
+    <div class="card" style="overflow-x:auto;">
+      <table class="ohlc-table">
+        <thead><tr><th>季度</th><th>营收</th><th>净利润</th><th>毛利率</th></tr></thead>
+        <tbody>
+          {% for q in fundamentals.quarterly_financials %}
+          <tr>
+            <td class="date-col">{{ q.quarter }}</td>
+            <td style="font-family:'DM Mono',monospace;">{% if q.revenue %}{{ format_number(q.revenue) }}{% else %}—{% endif %}</td>
+            <td style="font-family:'DM Mono',monospace;{% if q.net_income and q.net_income >= 0 %}color:var(--green){% elif q.net_income %}color:var(--red){% endif %}">{% if q.net_income %}{{ format_number(q.net_income) }}{% else %}—{% endif %}</td>
+            <td style="font-family:'DM Mono',monospace;">{% if q.gross_margin %}{{ q.gross_margin }}%{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <!-- INSIDER TRANSACTIONS -->
+  {% if insiders %}
+  <section class="section">
+    <div class="section-label">12 &nbsp; 内部人交易</div>
+    <div class="card">
+      <table class="ohlc-table">
+        <thead><tr><th>日期</th><th>内部人</th><th>操作</th><th>变动</th><th>持有股数</th></tr></thead>
+        <tbody>
+          {% for t in insiders %}
+          <tr>
+            <td class="date-col">{{ t.filing_date }}</td>
+            <td style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ t.name }}</td>
+            <td>
+              <span style="padding: 2px 8px; border-radius: 4px; font-size: 12px;
+                {% if t.action == '买入' %}background: rgba(45,138,86,0.1); color: #2d8a56;
+                {% elif t.action == '卖出' %}background: rgba(196,77,86,0.1); color: #c44d56;
+                {% else %}background: rgba(74,111,165,0.1); color: #4a6fa5;{% endif %}">{{ t.action }}</span>
+            </td>
+            <td style="font-family: 'DM Mono', monospace; {% if t.change and t.change > 0 %}color: #2d8a56;{% elif t.change and t.change < 0 %}color: #c44d56;{% endif %}">
+              {% if t.change %}{{ "{:+,}".format(t.change) }}{% else %}—{% endif %}
+            </td>
+            <td style="font-family: 'DM Mono', monospace; color: #6b7280;">
+              {% if t.share %}{{ "{:,}".format(t.share) }}{% else %}—{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- NEWS -->
+  {% if news %}
+  <section class="section">
+    <div class="section-label">13 &nbsp; 近期新闻</div>
+    <div class="card">
+      <div class="news-list">
+        {% for item in news %}
+        <a class="news-item" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
+          <div class="news-title">{{ item.title }}</div>
+          <div class="news-meta">
+            <span class="news-source">{{ item.source }}</span><span>·</span><span>{{ item.published_at }}</span>
+          </div>
+          {% if item.summary %}
+          <div class="news-summary">{{ item.summary }}</div>
+          {% endif %}
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- OHLC TABLE -->
+  {% if prices %}
+  <section class="section">
+    <div class="section-label">14 &nbsp; 历史价格</div>
+    <div class="card">
+      <table class="ohlc-table">
+        <thead><tr><th>日期</th><th>开</th><th>高</th><th>低</th><th>收</th><th>成交量</th></tr></thead>
+        <tbody>
+          {% for row in prices | reverse %}
+          <tr>
+            <td class="date-col">{{ row.trade_date }}</td>
+            <td>${{ "%.2f" | format(row.open) }}</td>
+            <td>${{ "%.2f" | format(row.high) }}</td>
+            <td>${{ "%.2f" | format(row.low) }}</td>
+            <td class="{% if row.close >= row.open %}close-up{% else %}close-down{% endif %}">${{ "%.2f" | format(row.close) }}</td>
+            <td class="vol-col">{{ "{:,.0f}".format(row.volume) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_script %}
+<script>
+const priceData = {{ prices | tojson }};
+if (priceData && priceData.length > 0) {
+  Chart.defaults.color = '#9096a8';
+  Chart.defaults.font.family = "'DM Mono', monospace";
+  const labels  = priceData.map(d => d.trade_date);
+  const opens   = priceData.map(d => d.open);
+  const highs   = priceData.map(d => d.high);
+  const lows    = priceData.map(d => d.low);
+  const closes  = priceData.map(d => d.close);
+  const volumes = priceData.map(d => d.volume / 1e6);
+
+  const priceCtx = document.getElementById('priceChart').getContext('2d');
+  const wickData = labels.map((_, i) => ({ x: labels[i], y: [lows[i], highs[i]] }));
+  const bodyData = labels.map((_, i) => ({ x: labels[i], y: [Math.min(opens[i], closes[i]), Math.max(opens[i], closes[i])] }));
+  const bodyColors = labels.map((_, i) => closes[i] >= opens[i] ? 'rgba(45, 138, 86, 0.80)' : 'rgba(196, 77, 86, 0.80)');
+  const wickColors = labels.map((_, i) => closes[i] >= opens[i] ? 'rgba(45, 138, 86, 0.40)' : 'rgba(196, 77, 86, 0.40)');
+  const gradient = priceCtx.createLinearGradient(0, 0, 0, 280);
+  gradient.addColorStop(0, 'rgba(74, 111, 165, 0.13)');
+  gradient.addColorStop(1, 'rgba(74, 111, 165, 0.00)');
+  const allPrices = [...highs, ...lows];
+  const priceMin = Math.min(...allPrices), priceMax = Math.max(...allPrices);
+  const pricePad = (priceMax - priceMin) * 0.08;
+
+  new Chart(priceCtx, {
+    type: 'bar',
+    data: { labels, datasets: [
+      { label: 'Range', data: wickData, backgroundColor: wickColors, borderColor: 'transparent', barPercentage: labels.length > 20 ? 0.25 : 0.15, categoryPercentage: 0.9, order: 2 },
+      { label: 'Body', data: bodyData, backgroundColor: bodyColors, borderColor: bodyColors.map(c => c.replace('0.80', '1')), borderWidth: 1, barPercentage: labels.length > 20 ? 0.70 : 0.55, categoryPercentage: 0.9, order: 1 },
+      { type: 'line', label: 'Close', data: closes, borderColor: 'rgba(74, 111, 165, 0.75)', backgroundColor: gradient, borderWidth: 1.5, pointRadius: labels.length > 30 ? 2 : 4, pointBackgroundColor: '#4a6fa5', pointBorderColor: '#ffffff', pointBorderWidth: 1.5, tension: 0.35, fill: true, order: 0 }
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: true, position: 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10, padding: 16, font: { size: 11 }, color: '#9096a8' } },
+        tooltip: { backgroundColor: '#fff', borderColor: '#e4e6ea', borderWidth: 1, padding: 12, titleColor: '#1c1c2e', bodyColor: '#5a5f72',
+          callbacks: { label: (ctx) => { if (ctx.dataset.label === 'Close') return ` Close: $${ctx.parsed.y.toFixed(2)}`; const min = ctx.parsed._custom?.min ?? ctx.parsed.y[0]; const max = ctx.parsed._custom?.max ?? ctx.parsed.y[1]; return ` ${ctx.dataset.label}: $${min?.toFixed(2)}–$${max?.toFixed(2)}`; } } } },
+      scales: {
+        x: { grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false }, ticks: { font: { size: 10 }, color: '#9096a8', maxTicksLimit: labels.length > 30 ? 10 : 20 } },
+        y: { grid: { color: 'rgba(0,0,0,0.05)', drawBorder: false }, ticks: { font: { size: 10 }, color: '#9096a8', callback: (v) => '$' + v.toFixed(0) }, min: Math.max(0, priceMin - pricePad), max: priceMax + pricePad }
+      }
+    }
+  });
+
+  const volumeCtx = document.getElementById('volumeChart').getContext('2d');
+  const volColors = labels.map((_, i) => closes[i] >= opens[i] ? 'rgba(45, 138, 86, 0.55)' : 'rgba(196, 77, 86, 0.55)');
+  new Chart(volumeCtx, {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'Volume (M)', data: volumes, backgroundColor: volColors, borderRadius: 3, barPercentage: 0.65 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#fff', borderColor: '#e4e6ea', borderWidth: 1, titleColor: '#1c1c2e', bodyColor: '#5a5f72', callbacks: { label: (ctx) => ` Vol: ${ctx.parsed.y.toFixed(2)}M` } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, color: '#9096a8', maxTicksLimit: labels.length > 30 ? 10 : 20 } },
+        y: { grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false }, ticks: { font: { size: 10 }, color: '#9096a8', callback: (v) => v.toFixed(1) + 'M' } }
+      }
+    }
+  });
+}
+</script>
+{% endblock %}
