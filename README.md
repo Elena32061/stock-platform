@@ -2,6 +2,16 @@
 
 一个基于 FastAPI 的美股分析与跟踪平台，包含仪表盘、个股详情、组合管理、信号、提醒和定时同步能力。
 
+## License
+
+This repository is proprietary source code.
+
+- No open source license is granted.
+- Access is limited to authorized private evaluation only.
+- Redistribution, public posting, commercial use, and derivative works are prohibited without prior written permission from the owner.
+
+See `LICENSE` for the full terms.
+
 ## 本地运行
 
 1. 创建虚拟环境并安装依赖
