@@ -5,6 +5,7 @@ Fetches quarterly financials: revenue, net income, gross margin,
 operating cash flow, free cash flow, balance sheet items.
 """
 from __future__ import annotations
+import asyncio
 import logging
 from typing import Optional
 
@@ -12,15 +13,16 @@ logger = logging.getLogger(__name__)
 
 
 async def get_fundamentals(ticker: str) -> Optional[dict]:
-    """
-    Fetch fundamental financial data for a ticker using yfinance.
-    Returns dict with quarterly financials and key ratios.
+    """Fetch yfinance fundamentals without blocking the event loop."""
+    return await asyncio.to_thread(_get_fundamentals_sync, ticker)
 
-    Note: yfinance is synchronous, so we run it in the calling context.
-    """
+
+def _get_fundamentals_sync(ticker: str, stock=None) -> Optional[dict]:
+    """Synchronous yfinance implementation shared by page and worker paths."""
     try:
-        import yfinance as yf
-        stock = yf.Ticker(ticker)
+        if stock is None:
+            import yfinance as yf
+            stock = yf.Ticker(ticker)
 
         result = {
             "ticker": ticker,
@@ -51,9 +53,12 @@ async def get_fundamentals(ticker: str) -> Optional[dict]:
             quarterly = stock.quarterly_income_stmt
             if quarterly is not None and not quarterly.empty:
                 for col in quarterly.columns[:4]:  # Last 4 quarters
-                    q_data = {
-                        "quarter": col.strftime("%Y-Q%q") if hasattr(col, 'strftime') else str(col)[:10],
-                    }
+                    if hasattr(col, "year") and hasattr(col, "month"):
+                        quarter = (int(col.month) - 1) // 3 + 1
+                        quarter_label = f"{int(col.year)}-Q{quarter}"
+                    else:
+                        quarter_label = str(col)[:10]
+                    q_data = {"quarter": quarter_label}
 
                     def _get(key):
                         try:

@@ -7,9 +7,8 @@ Uses 1-year daily close prices from the market data service.
 from __future__ import annotations
 import asyncio
 import math
+from app import config
 from app.services import market
-
-_BETA_BATCH_CONCURRENCY = 2
 
 
 def _daily_returns(closes: list[float]) -> list[float]:
@@ -159,5 +158,5 @@ async def calc_beta_batch(tickers: list[str]) -> list[dict]:
     except Exception:
         return [{"ticker": t, "beta": None, "error": "Failed to fetch SPY"} for t in tickers]
 
-    semaphore = asyncio.Semaphore(_BETA_BATCH_CONCURRENCY)
+    semaphore = asyncio.Semaphore(max(config.BETA_BATCH_CONCURRENCY, 1))
     return await asyncio.gather(*(_calc_beta_batch_item(ticker, spy_closes, semaphore) for ticker in tickers))

@@ -159,3 +159,13 @@ class InsiderTransaction(Base):
     transaction_code: Mapped[Optional[str]] = mapped_column(String(10))
     transaction_price: Mapped[Optional[float]] = mapped_column(Float)
     source_id: Mapped[str] = mapped_column(String(100), unique=True)
+
+
+class StockEnrichment(Base):
+    """Persisted slow-moving analysis data used to keep page reads fast."""
+    __tablename__ = "stock_enrichments"
+
+    ticker: Mapped[str] = mapped_column(String(16), primary_key=True)
+    payload: Mapped[str] = mapped_column(Text, default="{}")
+    refreshed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

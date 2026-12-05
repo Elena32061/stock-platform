@@ -1,13 +1,15 @@
+import asyncio
 from datetime import datetime, date as date_type
 from typing import Optional
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import config
 from app.database import get_db
-from app.models import Holding, Trade, CashBalance
+from app.models import CashBalance, DailyPrice, Holding, Stock, Trade
 from app.services import market
 
 router = APIRouter()
@@ -154,16 +156,74 @@ async def portfolio_summary(db: AsyncSession = Depends(get_db)):
     cash_row = cash_result.scalar_one_or_none()
     cash = cash_row.amount if cash_row else 0
 
+    tickers = sorted({h.ticker for h in holdings})
+    stored_prices: dict[str, tuple[float, str]] = {}
+    if tickers:
+        latest_dates = (
+            select(Stock.ticker, func.max(DailyPrice.trade_date).label("trade_date"))
+            .join(DailyPrice, DailyPrice.stock_id == Stock.id)
+            .where(Stock.ticker.in_(tickers))
+            .group_by(Stock.ticker)
+            .subquery()
+        )
+        price_rows = await db.execute(
+            select(Stock.ticker, DailyPrice.close, DailyPrice.trade_date)
+            .join(DailyPrice, DailyPrice.stock_id == Stock.id)
+            .join(
+                latest_dates,
+                (latest_dates.c.ticker == Stock.ticker)
+                & (latest_dates.c.trade_date == DailyPrice.trade_date),
+            )
+        )
+        stored_prices = {
+            ticker: (float(close), trade_date.isoformat())
+            for ticker, close, trade_date in price_rows.all()
+        }
+
+    semaphore = asyncio.Semaphore(max(config.QUOTE_BATCH_CONCURRENCY, 1))
+
+    async def fetch_quote(ticker: str):
+        async with semaphore:
+            try:
+                return await asyncio.wait_for(
+                    market.fetch_quote(ticker),
+                    timeout=config.QUOTE_REQUEST_TIMEOUT_SECONDS,
+                )
+            except Exception:
+                return None
+
+    quote_tasks = {ticker: asyncio.create_task(fetch_quote(ticker)) for ticker in tickers}
+    done, pending = await asyncio.wait(
+        quote_tasks.values(),
+        timeout=config.QUOTE_BATCH_TIMEOUT_SECONDS,
+    )
+    for task in pending:
+        task.cancel()
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
+    quotes = {
+        ticker: task.result()
+        for ticker, task in quote_tasks.items()
+        if task in done and not task.cancelled() and task.exception() is None
+    }
+
     items = []
     total_market_value = cash
 
     for h in holdings:
-        quote = None
-        try:
-            quote = await market.fetch_quote(h.ticker)
-        except Exception:
-            pass
-        current_price = quote["price"] if quote and quote.get("price") else h.avg_cost
+        quote = quotes.get(h.ticker)
+        stored = stored_prices.get(h.ticker)
+        if quote and quote.get("price"):
+            current_price = quote["price"]
+            price_source = "live"
+            price_as_of = None
+        elif stored:
+            current_price, price_as_of = stored
+            price_source = "stored"
+        else:
+            current_price = h.avg_cost
+            price_as_of = None
+            price_source = "estimated"
         market_value = current_price * h.shares
         cost_basis = h.avg_cost * h.shares
         pnl = market_value - cost_basis
@@ -174,6 +234,7 @@ async def portfolio_summary(db: AsyncSession = Depends(get_db)):
             "currentPrice": current_price, "marketValue": round(market_value, 2),
             "pnl": round(pnl, 2), "pnlPct": round(pnl_pct, 2),
             "changePct": quote.get("changePct") if quote else None,
+            "priceSource": price_source, "priceAsOf": price_as_of,
         })
 
     for item in items:

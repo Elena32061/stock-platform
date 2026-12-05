@@ -36,6 +36,14 @@
   }
   .period-btn:hover { background: var(--bg-warm); color: var(--text-primary); }
   .period-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 2px 8px rgba(74,111,165,0.22); }
+  .enrichment-status {
+    display: flex; align-items: center; gap: 10px; margin: 18px 0 0;
+    padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); color: var(--text-secondary); font-size: 12px;
+  }
+  .enrichment-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .enrichment-status.updating::before { animation: pulse-dot 1.2s ease-in-out infinite; }
+  @keyframes pulse-dot { 50% { opacity: 0.25; } }
   .chart-stats { display: flex; gap: 24px; flex-wrap: wrap; }
   .chart-stat { text-align: center; }
   .chart-stat-val { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; color: var(--accent); }
@@ -107,6 +115,10 @@
     <svg viewBox="0 0 12 12"><polyline points="8,2 4,6 8,10"/></svg>
     返回看板
   </a>
+
+  <div id="enrichment-status" class="enrichment-status{% if enrichment.stale %} updating{% endif %}">
+    {% if enrichment.stale %}基本面与 Beta 将在后台更新，当前页面使用已保存的数据。{% else %}基本面与 Beta 已缓存。{% endif %}
+  </div>
 
   <header class="detail-header">
     <div class="header-top">
@@ -884,6 +896,52 @@
 
 {% block extra_script %}
 <script>
+(() => {
+  const ticker = {{ stock.ticker | tojson }};
+  const stale = {{ enrichment.stale | tojson }};
+  const storageKey = `stock-enrichment-reloaded:${ticker}`;
+  const statusEl = document.getElementById('enrichment-status');
+
+  if (!stale) {
+    sessionStorage.removeItem(storageKey);
+    return;
+  }
+
+  const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+  (async () => {
+    try {
+      const started = await fetch(`/api/stocks/${encodeURIComponent(ticker)}/enrichment`, { method: 'POST' });
+      if (!started.ok) throw new Error('enrichment request failed');
+
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        await sleep(3000);
+        const response = await fetch(`/api/stocks/${encodeURIComponent(ticker)}/enrichment`);
+        if (!response.ok) break;
+        const data = await response.json();
+        if (data.status === 'ready') {
+          if (!sessionStorage.getItem(storageKey)) {
+            sessionStorage.setItem(storageKey, '1');
+            location.reload();
+          }
+          return;
+        }
+        if (data.error) {
+          statusEl.textContent = '部分外部数据更新失败，当前页面继续使用已保存的数据。';
+          statusEl.classList.remove('updating');
+          return;
+        }
+      }
+
+      statusEl.textContent = '后台数据仍在更新，可以稍后刷新页面查看。';
+      statusEl.classList.remove('updating');
+    } catch (error) {
+      statusEl.textContent = '后台数据暂时无法更新，当前页面使用已保存的数据。';
+      statusEl.classList.remove('updating');
+    }
+  })();
+})();
+
 const priceData = {{ prices | tojson }};
 if (priceData && priceData.length > 0) {
   Chart.defaults.color = '#9096a8';

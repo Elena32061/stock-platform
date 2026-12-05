@@ -10,11 +10,12 @@ import logging
 
 from fastapi import APIRouter, Request, Depends
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import config
 from app.database import get_db
-from app.models import Holding, CashBalance
+from app.models import CashBalance, DailyPrice, Holding, Stock
 from app.services import market
 from app.services.regime import analyze_market_regime
 from app.services.beta import calc_beta_batch
@@ -78,7 +79,10 @@ def _holding_advice(regime: str, beta: float | None, change_pct: float | None) -
 
 async def _safe_fetch_quote(ticker: str) -> tuple[dict | None, dict]:
     try:
-        quote, meta = await market.fetch_quote(ticker, include_meta=True)
+        quote, meta = await asyncio.wait_for(
+            market.fetch_quote(ticker, include_meta=True),
+            timeout=config.QUOTE_REQUEST_TIMEOUT_SECONDS,
+        )
         return quote, meta
     except Exception as exc:
         logger.warning("Failed to fetch quote for %s (%s: %s)", ticker, type(exc).__name__, exc)
@@ -93,11 +97,14 @@ async def _safe_fetch_quote(ticker: str) -> tuple[dict | None, dict]:
 
 async def _safe_fetch_chart(ticker: str, *, range_: str, interval: str) -> tuple[dict | None, dict]:
     try:
-        chart, meta = await market.fetch_chart(
-            ticker,
-            range_=range_,
-            interval=interval,
-            include_meta=True,
+        chart, meta = await asyncio.wait_for(
+            market.fetch_chart(
+                ticker,
+                range_=range_,
+                interval=interval,
+                include_meta=True,
+            ),
+            timeout=config.QUOTE_REQUEST_TIMEOUT_SECONDS,
         )
         return chart, meta
     except Exception as exc:
@@ -225,15 +232,42 @@ async def action_page(request: Request, db: AsyncSession = Depends(get_db)):
 
     if holdings:
         tickers = [h.ticker for h in holdings]
-        beta_results = await calc_beta_batch(tickers)
+        latest_dates = (
+            select(Stock.ticker, func.max(DailyPrice.trade_date).label("trade_date"))
+            .join(DailyPrice, DailyPrice.stock_id == Stock.id)
+            .where(Stock.ticker.in_(tickers))
+            .group_by(Stock.ticker)
+            .subquery()
+        )
+        price_rows = await db.execute(
+            select(Stock.ticker, DailyPrice.close)
+            .join(DailyPrice, DailyPrice.stock_id == Stock.id)
+            .join(
+                latest_dates,
+                (latest_dates.c.ticker == Stock.ticker)
+                & (latest_dates.c.trade_date == DailyPrice.trade_date),
+            )
+        )
+        stored_prices = {ticker: float(close) for ticker, close in price_rows.all()}
+
+        try:
+            beta_results = await asyncio.wait_for(
+                calc_beta_batch(tickers),
+                timeout=config.BETA_BATCH_TIMEOUT_SECONDS,
+            )
+        except asyncio.TimeoutError:
+            logger.warning("Beta batch timed out after %.1fs for %d tickers", config.BETA_BATCH_TIMEOUT_SECONDS, len(tickers))
+            beta_results = []
         beta_map = {r["ticker"]: r for r in beta_results}
 
         for h in holdings:
             br = beta_map.get(h.ticker, {})
-            price = br.get("price", h.avg_cost)
+            stored_price = stored_prices.get(h.ticker)
+            price = br.get("price") or stored_price or h.avg_cost
+            price_source = "live" if br.get("price") else "stored" if stored_price else "estimated"
             change_pct = br.get("changePct")
             beta_val = br.get("beta")
-            market_value = (price or h.avg_cost) * h.shares
+            market_value = price * h.shares
             total_market_value += market_value
 
             advice = _holding_advice(regime_result["regime"], beta_val, change_pct)
@@ -241,6 +275,7 @@ async def action_page(request: Request, db: AsyncSession = Depends(get_db)):
             holding_items.append({
                 "ticker": h.ticker, "shares": h.shares, "avg_cost": h.avg_cost,
                 "price": price, "change_pct": change_pct, "beta": beta_val,
+                "price_source": price_source,
                 "market_value": round(market_value, 2),
                 "volatility": br.get("volatility"), **advice,
             })

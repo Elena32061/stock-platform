@@ -5,11 +5,14 @@ from fastapi.staticfiles import StaticFiles
 from app.database import init_db
 from app.routers import dashboard, stock, portfolio, signals, alerts, api, action
 from app.services.scheduler import start_scheduler, stop_scheduler
+from app.services.http import close_http_client
+from app.services.stock_enrichment import cancel_refresh_tasks
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
 )
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
@@ -20,6 +23,8 @@ async def lifespan(app: FastAPI):
     start_scheduler()
     yield
     stop_scheduler()
+    await cancel_refresh_tasks()
+    await close_http_client()
     logger.info("Scheduler stopped")
 
 

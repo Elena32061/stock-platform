@@ -5,6 +5,7 @@ from typing import Optional
 import httpx
 
 import app.config as config
+from app.services.http import get_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -14,10 +15,9 @@ async def _get(path: str, params: dict) -> Optional[dict | list]:
     url = f"{config.FINNHUB_BASE_URL}{path}"
     params["token"] = config.FINNHUB_API_KEY
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            response = await client.get(url, params=params)
-            response.raise_for_status()
-            return response.json()
+        response = await get_http_client().get(url, params=params)
+        response.raise_for_status()
+        return response.json()
     except httpx.HTTPStatusError as e:
         if e.response.status_code == 403:
             logger.warning("Finnhub 403 for %s — endpoint may require paid plan", path)

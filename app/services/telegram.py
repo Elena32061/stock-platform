@@ -1,6 +1,6 @@
 from __future__ import annotations
-import httpx
 from app.config import TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+from app.services.http import get_http_client
 
 
 async def send_message(text: str, parse_mode: str = "HTML") -> bool:
@@ -16,9 +16,8 @@ async def send_message(text: str, parse_mode: str = "HTML") -> bool:
     }
 
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(url, json=payload)
-            return resp.status_code == 200
+        resp = await get_http_client().post(url, json=payload)
+        return resp.status_code == 200
     except Exception:
         return False
 

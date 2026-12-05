@@ -6,13 +6,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import Stock, DailyPrice, News, AnalystRating, InsiderTransaction
 from app.services.analyzer import generate_summary, _build_comment
-from app.services import market, polygon
+from app.services import polygon
 from app.services.scheduler import backfill_stock, sync_stock_data
-from app.services.fundamentals import get_fundamentals, format_number
+from app.services.fundamentals import format_number
 from app.services.money_flow import analyze_money_flow
-from app.services.beta import calc_beta
 from app.services.technical import analyze_technicals
-from app.services.fundamental_engine import analyze_fundamentals, fetch_stock_data
+from app.services.stock_enrichment import (
+    is_refreshing,
+    load_enrichment,
+    schedule_refresh,
+)
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
@@ -53,17 +56,14 @@ async def stock_detail(
 
     summary = generate_summary(price_dicts, stock.ticker) if price_dicts else {}
 
-    # Get latest quote from market service (same as dashboard)
-    try:
-        quote = await market.fetch_quote(stock.ticker)
-        if quote and quote.get("price") and summary:
-            summary["current_price"] = quote["price"]
-            if quote.get("changePct") is not None:
-                summary["daily_change"] = quote["changePct"]
-            # Regenerate comment with updated real-time data
-            summary["comment"] = _build_comment(summary)
-    except Exception:
-        pass
+    enrichment = await load_enrichment(db, stock.ticker)
+    cached = enrichment.get("payload") or {}
+    quote = cached.get("quote")
+    if quote and quote.get("price") and summary:
+        summary["current_price"] = quote["price"]
+        if quote.get("changePct") is not None:
+            summary["daily_change"] = quote["changePct"]
+        summary["comment"] = _build_comment(summary)
 
     # Map volume_trend for template
     if summary and "volume_trend" in summary:
@@ -146,24 +146,15 @@ async def stock_detail(
         for t in insiders
     ]
 
-    # Fundamentals (yfinance)
-    fundamentals = None
-    try:
-        fundamentals = await get_fundamentals(ticker.upper())
-    except Exception:
-        pass
+    # Slow yfinance data is populated by a background job and read from cache here.
+    fundamentals = cached.get("fundamentals")
 
     # Money flow analysis
     money_flow = None
     if price_dicts and len(price_dicts) >= 21:
         money_flow = analyze_money_flow(price_dicts)
 
-    # Beta
-    beta_data = None
-    try:
-        beta_data = await calc_beta(ticker.upper())
-    except Exception:
-        pass
+    beta_data = cached.get("beta")
 
     # Catalyst info
     catalyst = None
@@ -176,13 +167,7 @@ async def stock_detail(
             "days_until": days_until,
         }
 
-    # Fundamental Analysis Engine
-    fa_result = None
-    try:
-        stock_data = await fetch_stock_data(ticker.upper())
-        fa_result = analyze_fundamentals(stock_data)
-    except Exception:
-        pass
+    fa_result = cached.get("fa")
 
     # Technical Analysis Engine
     ta_result = None
@@ -210,7 +195,42 @@ async def stock_detail(
         "format_number": format_number,
         "ta": ta_result,
         "fa": fa_result,
+        "enrichment": enrichment,
     })
+
+
+@router.get("/api/stocks/{ticker}/enrichment")
+async def get_stock_enrichment(ticker: str, db: AsyncSession = Depends(get_db)):
+    ticker = ticker.upper()
+    stock = (await db.execute(select(Stock).where(Stock.ticker == ticker))).scalar_one_or_none()
+    if not stock:
+        raise HTTPException(status_code=404, detail="Stock not found")
+
+    cached = await load_enrichment(db, ticker)
+    if is_refreshing(ticker):
+        cached["status"] = "refreshing"
+    elif cached["stale"]:
+        cached["status"] = "stale" if cached["payload"] else "missing"
+    return cached
+
+
+@router.post("/api/stocks/{ticker}/enrichment", status_code=202)
+async def refresh_stock_enrichment(
+    ticker: str,
+    force: bool = False,
+    db: AsyncSession = Depends(get_db),
+):
+    ticker = ticker.upper()
+    stock = (await db.execute(select(Stock).where(Stock.ticker == ticker))).scalar_one_or_none()
+    if not stock:
+        raise HTTPException(status_code=404, detail="Stock not found")
+
+    cached = await load_enrichment(db, ticker)
+    if not force and not cached["stale"]:
+        return {"status": "ready", "cache": cached}
+
+    scheduled = schedule_refresh(ticker, force)
+    return {"status": "refreshing", "scheduled": scheduled, "cache": cached}
 
 
 @router.post("/api/stocks")

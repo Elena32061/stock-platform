@@ -16,12 +16,6 @@ class _FailingAsyncClient:
     def __init__(self, *args, **kwargs):
         pass
 
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, exc_type, exc, tb):
-        return False
-
     async def get(self, *args, **kwargs):
         raise httpx.ConnectError("network down")
 
@@ -35,7 +29,7 @@ class YahooServiceTests(unittest.IsolatedAsyncioTestCase):
         cached_data = {"chart": {"result": [{"meta": {}, "indicators": {"quote": [{"close": [1, 2, 3]}]}}]}}
         yahoo._cache[cache_key] = (time.time() - (YAHOO_CACHE_TTL + 5), cached_data)
 
-        with patch("app.services.yahoo.httpx.AsyncClient", _FailingAsyncClient):
+        with patch("app.services.yahoo.get_http_client", return_value=_FailingAsyncClient()):
             data, meta = await yahoo.fetch_chart("SPY", include_meta=True)
 
         self.assertEqual(data, cached_data)

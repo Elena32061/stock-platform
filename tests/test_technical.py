@@ -89,7 +89,7 @@ def test_5_insufficient_data():
     result = analyze_technicals("NEW", [100, 101, 102], [1000, 1100, 1200])
 
     assert result["technicalScore"] == 50
-    assert "Insufficient" in result["finalSummary"]
+    assert "不足" in result["finalSummary"]
     print(f"  PASS: insufficient data handled gracefully")
 
 

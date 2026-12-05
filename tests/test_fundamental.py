@@ -142,7 +142,7 @@ def test_4_unprofitable_high_valuation():
     assert result["fundamentalScore"] < 65  # not "good" despite some positives
     assert result["pillars"]["profitability"]["score"] < 40
     assert result["pillars"]["cashFlow"]["score"] < 40
-    assert any("unprofitable" in r.lower() or "negative" in r.lower() or "loss" in r.lower() for r in result["risks"])
+    assert any("亏损" in r for r in result["risks"])
     print(f"  PASS: unprofitable high-val (score={result['fundamentalScore']}, rating={result['rating']})")
 
 

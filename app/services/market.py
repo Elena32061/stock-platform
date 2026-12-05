@@ -5,10 +5,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote
 
-import httpx
-
 from app import config
 from app.services import vix, yahoo
+from app.services.http import get_http_client
 
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
@@ -97,14 +96,13 @@ async def _polygon_get_json(path: str, params: dict[str, str]) -> dict[str, Any]
     for base_url in _candidate_base_urls():
         url = f"{base_url}{path}"
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                resp = await client.get(url, params=query, headers={"User-Agent": "Mozilla/5.0"})
-                resp.raise_for_status()
-                data = resp.json()
-                if data.get("status") == "ERROR":
-                    message = data.get("error") or data.get("message") or "Polygon returned an error"
-                    raise RuntimeError(message)
-                return data
+            resp = await get_http_client().get(url, params=query)
+            resp.raise_for_status()
+            data = resp.json()
+            if data.get("status") == "ERROR":
+                message = data.get("error") or data.get("message") or "Polygon returned an error"
+                raise RuntimeError(message)
+            return data
         except Exception as exc:
             last_error = exc
 

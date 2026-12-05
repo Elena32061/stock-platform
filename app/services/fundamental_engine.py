@@ -13,6 +13,7 @@ Data acquisition is decoupled — this module operates on a standardized
 StockData dict, not raw API responses.
 """
 from __future__ import annotations
+import asyncio
 from typing import Optional
 from app.services.fa_config import (
     WEIGHTS, RATING_STRONG, RATING_GOOD, RATING_NEUTRAL,
@@ -44,16 +45,16 @@ def _rating(score: float) -> str:
 # ═══════════════════════════════════════════════════════════
 
 async def fetch_stock_data(ticker: str) -> dict:
-    """
-    Fetch standardized stock data from yfinance.
-    Returns a dict that the analysis layer consumes.
+    """Fetch standardized stock data without blocking the event loop."""
+    return await asyncio.to_thread(_fetch_stock_data_sync, ticker)
 
-    This function can be replaced with any other data source
-    as long as it returns the same structure.
-    """
+
+def _fetch_stock_data_sync(ticker: str, stock=None) -> dict:
+    """Synchronous yfinance implementation shared by page and worker paths."""
     try:
-        import yfinance as yf
-        stock = yf.Ticker(ticker)
+        if stock is None:
+            import yfinance as yf
+            stock = yf.Ticker(ticker)
         try:
             info = stock.info or {}
         except Exception:
@@ -100,7 +101,7 @@ async def fetch_stock_data(ticker: str) -> dict:
         data["total_cash"] = info.get("totalCash")
         data["total_debt"] = info.get("totalDebt")
         data["total_assets"] = None  # not directly in info
-        data["stockholders_equity"] = info.get("bookValue")  # per share
+        data["book_value_per_share"] = info.get("bookValue")
         data["shares_outstanding"] = info.get("sharesOutstanding")
         data["current_ratio"] = info.get("currentRatio")
         data["debt_to_equity"] = info.get("debtToEquity")

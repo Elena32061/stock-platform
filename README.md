@@ -43,6 +43,13 @@ uvicorn app.main:app --reload
 
 默认访问地址：`http://127.0.0.1:8000`
 
+运行测试：
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
 ## `.env` 和数据库说明
 
 以下文件不会提交到 GitHub：
@@ -70,6 +77,24 @@ DATABASE_URL=postgresql://user:pass@host:5432/dbname
 ```
 
 应用启动时会自动转换为 `asyncpg` 连接格式。
+
+## 页面性能与缓存
+
+个股详情页不再在请求中等待慢速基本面接口。页面先使用数据库中的日线和
+`stock_enrichments` 缓存，基本面与 Beta 数据由后台任务补齐。
+
+可用环境变量：
+
+- `STOCK_ENRICHMENT_TTL_SECONDS`：基本面与 Beta 缓存有效期，默认 6 小时
+- `STOCK_ENRICHMENT_YFINANCE_TIMEOUT_SECONDS`：yfinance 后台抓取超时，默认 45 秒
+- `QUOTE_REQUEST_TIMEOUT_SECONDS`：单次报价请求超时，默认 6 秒
+- `QUOTE_BATCH_CONCURRENCY`：组合报价并发数，默认 6
+- `QUOTE_BATCH_TIMEOUT_SECONDS`：组合报价批次总超时，默认 6 秒
+- `BETA_BATCH_TIMEOUT_SECONDS`：市场研判 Beta 计算总超时，默认 15 秒
+- `BETA_BATCH_CONCURRENCY`：Beta 行情并发数，默认 6
+
+外部 HTTP 请求复用同一个连接池。首次访问个股页会立即返回已保存数据，
+后台更新完成后页面会重新加载缓存结果。
 
 ## 已提供的示例配置
 

@@ -6,7 +6,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-import httpx
+from app.services.http import get_http_client
 
 VIX_CSV_URL = "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"
 VIX_CACHE_TTL = 3600
@@ -66,10 +66,9 @@ async def _load_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     if _cache and now - _cache[0] < VIX_CACHE_TTL:
         return _cache[1], _build_meta(source="fresh_cache", fetched_at=_cache[0])
 
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        resp = await client.get(VIX_CSV_URL, headers={"User-Agent": "Mozilla/5.0"})
-        resp.raise_for_status()
-        content = resp.text
+    resp = await get_http_client().get(VIX_CSV_URL)
+    resp.raise_for_status()
+    content = resp.text
 
     rows: list[dict[str, Any]] = []
     reader = csv.DictReader(io.StringIO(content))

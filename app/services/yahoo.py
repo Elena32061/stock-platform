@@ -3,8 +3,8 @@ import logging
 import time
 from typing import Any
 
-import httpx
 from app.config import YAHOO_CACHE_TTL
+from app.services.http import get_http_client
 
 logger = logging.getLogger(__name__)
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
@@ -51,10 +51,9 @@ async def fetch_chart(
     )
 
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.get(url, headers={"User-Agent": "Mozilla/5.0"})
-            resp.raise_for_status()
-            data = resp.json()
+        resp = await get_http_client().get(url)
+        resp.raise_for_status()
+        data = resp.json()
     except Exception as exc:
         if cached:
             fetched_at, data = cached
