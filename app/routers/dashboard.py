@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Request, Depends
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import Stock, DailyPrice
 from app.services.analyzer import generate_summary
+from app.templating import templates
 
 router = APIRouter()
-templates = Jinja2Templates(directory="app/templates")
 
 _VOL_MAP = {"放量": "high", "缩量": "low", "平量": "normal"}
 

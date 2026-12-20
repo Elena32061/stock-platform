@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Request, Depends, Form, HTTPException
 from fastapi.responses import RedirectResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
@@ -16,9 +15,9 @@ from app.services.stock_enrichment import (
     load_enrichment,
     schedule_refresh,
 )
+from app.templating import templates
 
 router = APIRouter()
-templates = Jinja2Templates(directory="app/templates")
 
 PERIOD_DAYS = {"1w": 7, "1m": 30, "3m": 90}
 

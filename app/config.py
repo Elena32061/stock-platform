@@ -1,5 +1,7 @@
 import os
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -7,20 +9,53 @@ load_dotenv()
 # ── Database ──────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "platform.db"
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite+aiosqlite:///{DB_PATH}")
-
-# Hosted PostgreSQL URL rewriting
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+asyncpg://", 1)
-elif DATABASE_URL.startswith("postgresql://") and "+asyncpg" not in DATABASE_URL:
-    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
-
-# asyncpg expects ssl= instead of sslmode=
-DATABASE_URL = DATABASE_URL.replace("sslmode=require", "ssl=require")
-DATABASE_URL = DATABASE_URL.replace("sslmode=prefer", "ssl=prefer")
+TMP_DB_PATH = Path("/tmp/stock-platform.db")
 
 # The platform sets CURSOR_APP_ID wherever the app is published.
 IS_PUBLISHED = bool(os.getenv("CURSOR_APP_ID", "").strip())
+
+
+def _directory_writable(path: Path) -> bool:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".write_probe"
+        probe.write_text("ok")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def sqlite_database_url() -> str:
+    if _directory_writable(DB_PATH.parent):
+        return f"sqlite+aiosqlite:///{DB_PATH}"
+    return f"sqlite+aiosqlite:///{TMP_DB_PATH}"
+
+
+def normalize_database_url(url: str) -> str:
+    raw = (url or "").strip()
+    if not raw:
+        return sqlite_database_url()
+
+    if raw.startswith("postgres://"):
+        raw = "postgresql+asyncpg://" + raw[len("postgres://"):]
+    elif raw.startswith("postgresql://") and "+asyncpg" not in raw.split("://", 1)[0]:
+        raw = "postgresql+asyncpg://" + raw[len("postgresql://"):]
+
+    parts = urlsplit(raw)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    sslmode = query.pop("sslmode", None)
+    query.pop("channel_binding", None)
+    if sslmode in {"require", "verify-ca", "verify-full"} and "ssl" not in query:
+        query["ssl"] = "require"
+    elif sslmode == "prefer" and "ssl" not in query:
+        query["ssl"] = "prefer"
+    elif sslmode == "disable" and "ssl" not in query:
+        query["ssl"] = "disable"
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
+DATABASE_URL = normalize_database_url(os.getenv("DATABASE_URL", ""))
 
 # ── Yahoo Finance ─────────────────────────────────────────
 YAHOO_CACHE_TTL = int(os.getenv("YAHOO_CACHE_TTL", "300"))

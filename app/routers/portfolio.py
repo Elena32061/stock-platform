@@ -2,7 +2,6 @@ import asyncio
 from datetime import datetime, date as date_type
 from typing import Optional
 from fastapi import APIRouter, Request, Depends, HTTPException
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from sqlalchemy import select, delete, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,9 +10,9 @@ from app import config
 from app.database import get_db
 from app.models import CashBalance, DailyPrice, Holding, Stock, Trade
 from app.services import market
+from app.templating import templates
 
 router = APIRouter()
-templates = Jinja2Templates(directory="app/templates")
 
 
 # --- Schemas ---
