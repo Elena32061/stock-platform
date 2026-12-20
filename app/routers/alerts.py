@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models import Alert
-from app.services import telegram
+from app.services import lark
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
@@ -57,6 +57,7 @@ async def alerts_page(request: Request, db: AsyncSession = Depends(get_db)):
         "request": request,
         "alerts": alerts,
         "history": history,
+        "lark_configured": lark.is_configured(),
     })
 
 
@@ -100,9 +101,11 @@ async def alert_history(db: AsyncSession = Depends(get_db)):
     ]
 
 
-@router.post("/api/alerts/test-telegram")
-async def test_telegram():
-    sent = await telegram.send_message("\u2705 Telegram connection test successful! Stock Platform is ready.")
+@router.post("/api/alerts/test-lark")
+async def test_lark():
+    if not lark.is_configured():
+        return {"status": "skipped", "message": "Lark webhook is not configured"}
+    sent = await lark.send_message("Stock Platform Lark 连接测试成功。")
     if sent:
-        return {"status": "ok", "message": "Telegram message sent"}
-    raise HTTPException(status_code=500, detail="Failed to send. Check TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID.")
+        return {"status": "ok", "message": "Lark message sent"}
+    raise HTTPException(status_code=502, detail="Failed to send Lark message. Check LARK_WEBHOOK_URL.")

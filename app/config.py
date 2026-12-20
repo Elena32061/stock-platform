@@ -9,27 +9,25 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "platform.db"
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite+aiosqlite:///{DB_PATH}")
 
-# Railway PostgreSQL URL rewriting
+# Hosted PostgreSQL URL rewriting
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+asyncpg://", 1)
 elif DATABASE_URL.startswith("postgresql://") and "+asyncpg" not in DATABASE_URL:
     DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
 
+# asyncpg expects ssl= instead of sslmode=
+DATABASE_URL = DATABASE_URL.replace("sslmode=require", "ssl=require")
+DATABASE_URL = DATABASE_URL.replace("sslmode=prefer", "ssl=prefer")
+
+# The platform sets CURSOR_APP_ID wherever the app is published.
+IS_PUBLISHED = bool(os.getenv("CURSOR_APP_ID", "").strip())
+
 # ── Yahoo Finance ─────────────────────────────────────────
 YAHOO_CACHE_TTL = int(os.getenv("YAHOO_CACHE_TTL", "300"))
 
-# ── Polygon / Massive ────────────────────────────────────
-POLYGON_API_KEY = os.getenv("POLYGON_API_KEY", "")
-POLYGON_BASE_URL = os.getenv("POLYGON_BASE_URL", "https://api.polygon.io")
-POLYGON_CACHE_TTL = int(os.getenv("POLYGON_CACHE_TTL", "300"))
-
-# ── Finnhub ───────────────────────────────────────────────
-FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY", "")
-FINNHUB_BASE_URL = "https://finnhub.io/api/v1"
-
-# ── Telegram ──────────────────────────────────────────────
-TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
+# ── Lark / Feishu (optional custom bot webhook) ───────────
+LARK_WEBHOOK_URL = os.getenv("LARK_WEBHOOK_URL", "").strip()
+LARK_WEBHOOK_SECRET = os.getenv("LARK_WEBHOOK_SECRET", "").strip()
 
 # ── Scheduler ─────────────────────────────────────────────
 DAILY_UPDATE_HOUR = int(os.getenv("DAILY_UPDATE_HOUR", "6"))

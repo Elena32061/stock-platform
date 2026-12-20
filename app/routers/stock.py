@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import Stock, DailyPrice, News, AnalystRating, InsiderTransaction
 from app.services.analyzer import generate_summary, _build_comment
-from app.services import polygon
 from app.services.scheduler import backfill_stock, sync_stock_data
+from app.services.yahoo import fetch_company_bundle
 from app.services.fundamentals import format_number
 from app.services.money_flow import analyze_money_flow
 from app.services.technical import analyze_technicals
@@ -247,9 +247,9 @@ async def add_stock(
     if existing:
         return RedirectResponse(url="/", status_code=303)
 
-    details = await polygon.get_ticker_details(ticker)
-    name = details.get("name", ticker) if details else ticker
-    sector = details.get("sic_description") if details else None
+    details = await fetch_company_bundle(ticker)
+    name = details.get("name") or ticker
+    sector = details.get("sector")
 
     stock = Stock(ticker=ticker, name=name, sector=sector, tag=tag or None)
     db.add(stock)

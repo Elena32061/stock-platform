@@ -180,32 +180,34 @@ async def portfolio_summary(db: AsyncSession = Depends(get_db)):
             for ticker, close, trade_date in price_rows.all()
         }
 
-    semaphore = asyncio.Semaphore(max(config.QUOTE_BATCH_CONCURRENCY, 1))
+    quotes: dict[str, dict | None] = {}
+    if tickers:
+        semaphore = asyncio.Semaphore(max(config.QUOTE_BATCH_CONCURRENCY, 1))
 
-    async def fetch_quote(ticker: str):
-        async with semaphore:
-            try:
-                return await asyncio.wait_for(
-                    market.fetch_quote(ticker),
-                    timeout=config.QUOTE_REQUEST_TIMEOUT_SECONDS,
-                )
-            except Exception:
-                return None
+        async def fetch_quote(ticker: str):
+            async with semaphore:
+                try:
+                    return await asyncio.wait_for(
+                        market.fetch_quote(ticker),
+                        timeout=config.QUOTE_REQUEST_TIMEOUT_SECONDS,
+                    )
+                except Exception:
+                    return None
 
-    quote_tasks = {ticker: asyncio.create_task(fetch_quote(ticker)) for ticker in tickers}
-    done, pending = await asyncio.wait(
-        quote_tasks.values(),
-        timeout=config.QUOTE_BATCH_TIMEOUT_SECONDS,
-    )
-    for task in pending:
-        task.cancel()
-    if pending:
-        await asyncio.gather(*pending, return_exceptions=True)
-    quotes = {
-        ticker: task.result()
-        for ticker, task in quote_tasks.items()
-        if task in done and not task.cancelled() and task.exception() is None
-    }
+        quote_tasks = {ticker: asyncio.create_task(fetch_quote(ticker)) for ticker in tickers}
+        done, pending = await asyncio.wait(
+            quote_tasks.values(),
+            timeout=config.QUOTE_BATCH_TIMEOUT_SECONDS,
+        )
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+        quotes = {
+            ticker: task.result()
+            for ticker, task in quote_tasks.items()
+            if task in done and not task.cancelled() and task.exception() is None
+        }
 
     items = []
     total_market_value = cash
