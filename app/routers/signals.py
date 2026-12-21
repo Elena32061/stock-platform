@@ -1,16 +1,15 @@
 from datetime import datetime, timedelta
 from typing import Optional
 from fastapi import APIRouter, Request, Depends
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models import SignalLog
+from app.templating import templates
 
 router = APIRouter()
-templates = Jinja2Templates(directory="app/templates")
 
 
 class SignalLogIn(BaseModel):

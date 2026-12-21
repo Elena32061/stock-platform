@@ -169,3 +169,20 @@ class StockEnrichment(Base):
     payload: Mapped[str] = mapped_column(Text, default="{}")
     refreshed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class StockPrincipleReview(Base):
+    """Per-stock notes and checklist for the investment principles."""
+    __tablename__ = "stock_principle_reviews"
+
+    ticker: Mapped[str] = mapped_column(String(16), primary_key=True)
+    why_hold: Mapped[str] = mapped_column(Text, default="")
+    story_changed: Mapped[bool] = mapped_column(Boolean, default=False)
+    story_note: Mapped[str] = mapped_column(Text, default="")
+    status_before: Mapped[str] = mapped_column(String(8), default="watch")
+    status_search: Mapped[str] = mapped_column(String(8), default="watch")
+    status_fundamentals: Mapped[str] = mapped_column(String(8), default="watch")
+    status_avoid: Mapped[str] = mapped_column(String(8), default="watch")
+    status_hold: Mapped[str] = mapped_column(String(8), default="watch")
+    checks_json: Mapped[str] = mapped_column(Text, default="{}")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

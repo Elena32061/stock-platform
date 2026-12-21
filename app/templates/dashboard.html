@@ -128,6 +128,14 @@
     </div>
   </header>
 
+  <div class="dash-principles">
+    <div>
+      <h2>投资原则</h2>
+      <p>用五条原则核对追踪中的股票，并记下为什么持有。</p>
+    </div>
+    <a href="/principles">打开投资原则 →</a>
+  </div>
+
   <section class="section">
     <div class="section-label">追踪列表</div>
     <div class="stock-grid">
@@ -163,6 +171,12 @@
               {% endif %}
             </div>
           </div>
+          {% if stock.why_hold %}
+          <div class="why-hold-line">{{ stock.why_hold }}</div>
+          {% endif %}
+          {% if stock.story_changed %}
+          <div class="why-hold-line">基本面故事已变化</div>
+          {% endif %}
           <div class="stock-card-footer">
             {% if stock.streak_days and stock.streak_days > 0 %}
               {% if stock.streak_direction == 'up' %}

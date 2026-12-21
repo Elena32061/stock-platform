@@ -37,9 +37,9 @@
     <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:20px;">
       <div>
         <h1 class="page-title">价格预警</h1>
-        <div class="page-sub">{{ alerts | length }} 个活跃预警 · Telegram通知</div>
+        <div class="page-sub">{{ alerts | length }} 个活跃预警 · {% if lark_configured %}Lark通知已启用{% else %}Lark通知未配置（可选）{% endif %}</div>
       </div>
-      <button class="btn-outline" onclick="testTelegram()">测试Telegram</button>
+      <button class="btn-outline" onclick="testLark()">测试Lark</button>
     </div>
   </header>
 
@@ -128,10 +128,11 @@ async function deleteAlert(id) {
   if (res.ok) document.getElementById('alert-' + id).remove();
 }
 
-async function testTelegram() {
-  const res = await fetch('/api/alerts/test-telegram', { method:'POST' });
+async function testLark() {
+  const res = await fetch('/api/alerts/test-lark', { method:'POST' });
   const data = await res.json();
-  if (res.ok) showToast('Telegram test sent!');
+  if (res.ok && data.status === 'skipped') showToast('未配置 Lark，已跳过推送');
+  else if (res.ok) showToast('Lark 测试消息已发送');
   else alert(data.detail || 'Failed');
 }
 </script>

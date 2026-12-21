@@ -1,6 +1,6 @@
 # Stock Platform
 
-一个基于 FastAPI 的美股分析与跟踪平台，包含仪表盘、个股详情、组合管理、信号、提醒和定时同步能力。
+一个基于 FastAPI 的美股分析与跟踪平台，包含仪表盘、投资原则核对、个股详情、组合管理、信号、提醒和定时同步能力。
 
 ## License
 
@@ -30,10 +30,12 @@ cp .env.example .env
 
 3. 按需填写 `.env`
 
-- `POLYGON_API_KEY`：如需使用 Polygon / Massive 数据，必须配置
-- `FINNHUB_API_KEY`：如需使用 Finnhub 数据，必须配置
-- `TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`：如需启用 Telegram 通知，必须配置
+- 行情数据默认使用 Yahoo Finance
+- `LARK_WEBHOOK_URL`：可选。配置飞书/Lark 自定义机器人 Webhook 后，价格预警会推送到 Lark
+- `LARK_WEBHOOK_SECRET`：可选。若机器人开启了签名校验，填写对应密钥
 - `DATABASE_URL`：可选。不填时默认使用本地 SQLite
+
+未配置 Lark 时，应用会照常启动，预警仍保存在页面中，推送会被静默跳过。
 
 4. 启动服务
 
@@ -110,11 +112,26 @@ cp .env.example .env
 mkdir -p data
 ```
 
+## Lark 推送
+
+在飞书或 Lark 群中添加自定义机器人，复制 Webhook 地址：
+
+```env
+LARK_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/xxxxxxxx
+LARK_WEBHOOK_SECRET=
+```
+
+国际版 Lark 也可使用 `https://open.larksuite.com/open-apis/bot/v2/hook/...`。
+如果机器人启用了签名校验，再填写 `LARK_WEBHOOK_SECRET`。
+
+预警页提供「测试Lark」按钮。未配置 Webhook 时，该接口返回跳过状态，不会报错。
+
 ## 部署
 
 仓库包含：
 
 - `Procfile`
 - `railway.json`
+- `cursor-app.json`（发布时声明 Postgres）
 
-可直接用于 Railway 一类的平台部署。
+可直接用于 Railway 一类的平台部署。发布到托管环境时，磁盘上的 SQLite 不会持久保存，因此需要使用平台提供的 Postgres。

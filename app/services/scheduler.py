@@ -1,5 +1,5 @@
 """
-Merged scheduler: alert checking (from 长线股票) + daily data sync (from stock-tracker).
+Merged scheduler: alert checking + daily Yahoo Finance data sync.
 """
 from __future__ import annotations
 import logging
@@ -9,7 +9,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.database import async_session
 from app.models import Alert, Stock, DailyPrice, News, AnalystRating, InsiderTransaction
-from app.services import market, telegram, polygon, finnhub
+from app.services import market, lark, yahoo
 from app.config import BACKFILL_DAYS, DAILY_UPDATE_HOUR, DAILY_UPDATE_MINUTE
 
 try:
@@ -25,7 +25,7 @@ US_EASTERN = timezone(timedelta(hours=-4))
 
 
 # ═══════════════════════════════════════════════════════════
-# Alert Checking (from 长线股票)
+# Alert Checking
 # ═══════════════════════════════════════════════════════════
 
 def is_market_hours() -> bool:
@@ -88,24 +88,26 @@ async def check_alerts():
             if alert.last_triggered and (now - alert.last_triggered).total_seconds() < 86400:
                 continue
 
-            sent = await telegram.send_price_alert(
-                ticker=alert.ticker,
-                current_price=price,
-                change_pct=quote.get("changePct"),
-                direction=alert.direction,
-                target_price=alert.target_price,
-                message=alert.message,
-            )
+            if lark.is_configured():
+                sent = await lark.send_price_alert(
+                    ticker=alert.ticker,
+                    current_price=price,
+                    change_pct=quote.get("changePct"),
+                    direction=alert.direction,
+                    target_price=alert.target_price,
+                    message=alert.message,
+                )
+                if not sent:
+                    continue
 
-            if sent:
-                alert.last_triggered = now
-                session.add(alert)
+            alert.last_triggered = now
+            session.add(alert)
 
         await session.commit()
 
 
 # ═══════════════════════════════════════════════════════════
-# Data Sync (from stock-tracker)
+# Data Sync (Yahoo Finance)
 # ═══════════════════════════════════════════════════════════
 
 def _translate(text: str | None) -> str | None:
@@ -117,43 +119,10 @@ def _translate(text: str | None) -> str | None:
         return None
 
 
-def _parse_polygon_price(result: dict) -> dict:
-    ts = result.get("t", 0) / 1000
-    return {
-        "date": date.fromtimestamp(ts),
-        "open": result.get("o", 0),
-        "high": result.get("h", 0),
-        "low": result.get("l", 0),
-        "close": result.get("c", 0),
-        "volume": result.get("v", 0),
-        "vwap": result.get("vw"),
-    }
-
-
-def _parse_polygon_news(item: dict) -> dict:
-    pub = item.get("published_utc", "")
-    try:
-        published_at = datetime.fromisoformat(pub.replace("Z", "+00:00"))
-    except (ValueError, AttributeError):
-        published_at = datetime.utcnow()
-
-    publisher = item.get("publisher", {})
-    return {
-        "title": item.get("title", ""),
-        "url": item.get("article_url", ""),
-        "source": publisher.get("name") if isinstance(publisher, dict) else None,
-        "published_at": published_at,
-        "summary": item.get("description"),
-    }
-
-
 async def sync_stock_data(ticker: str, days: int | None = None):
     """Fetch and store price, news, and analyst data for a single stock."""
     if days is None:
         days = 5
-
-    to_date = date.today()
-    from_date = to_date - timedelta(days=days)
 
     async with async_session() as session:
         stock = (await session.execute(
@@ -164,11 +133,13 @@ async def sync_stock_data(ticker: str, days: int | None = None):
             return
 
         # --- Prices ---
-        raw_prices = await polygon.get_daily_prices(
-            ticker, from_date.isoformat(), to_date.isoformat()
-        )
-        for raw in raw_prices:
-            p = _parse_polygon_price(raw)
+        try:
+            bars = await yahoo.fetch_daily_bars(ticker, days=days)
+        except Exception as exc:
+            logger.warning("Yahoo price sync failed for %s: %s", ticker, exc)
+            bars = []
+
+        for p in bars:
             existing = (await session.execute(
                 select(DailyPrice).where(
                     DailyPrice.stock_id == stock.id,
@@ -194,10 +165,15 @@ async def sync_stock_data(ticker: str, days: int | None = None):
                     vwap=p.get("vwap"),
                 ))
 
+        bundle = await yahoo.fetch_company_bundle(ticker)
+
+        if bundle.get("name") and (not stock.name or stock.name == ticker):
+            stock.name = bundle["name"]
+        if bundle.get("sector") and not stock.sector:
+            stock.sector = bundle["sector"]
+
         # --- News ---
-        raw_news = await polygon.get_news(ticker, limit=10)
-        for raw in raw_news:
-            n = _parse_polygon_news(raw)
+        for n in bundle.get("news") or []:
             existing = (await session.execute(
                 select(News).where(News.url == n["url"])
             )).scalar_one_or_none()
@@ -206,8 +182,8 @@ async def sync_stock_data(ticker: str, days: int | None = None):
                 summary_cn = _translate(n.get("summary"))
                 session.add(News(
                     stock_id=stock.id,
-                    title=n["title"],
-                    url=n["url"],
+                    title=n["title"][:300],
+                    url=n["url"][:500],
                     source=n.get("source"),
                     published_at=n["published_at"],
                     summary=n.get("summary"),
@@ -215,48 +191,27 @@ async def sync_stock_data(ticker: str, days: int | None = None):
                     summary_cn=summary_cn,
                 ))
 
-        # --- Analyst ratings ---
-        target = await finnhub.get_price_target(ticker)
-        ratings = await finnhub.get_analyst_ratings(ticker)
-        earnings = await finnhub.get_earnings_calendar(ticker)
-
-        next_earnings_date = None
-        if earnings and isinstance(earnings, dict):
-            ec = earnings.get("earningsCalendar", [])
-            if ec:
-                try:
-                    next_earnings_date = date.fromisoformat(ec[0].get("date", ""))
-                except (ValueError, IndexError):
-                    pass
+        recs = bundle.get("recommendations") or {}
+        rating_data = {
+            "ticker": ticker,
+            "target_high": bundle.get("target_high"),
+            "target_low": bundle.get("target_low"),
+            "target_mean": bundle.get("target_mean"),
+            "next_earnings": bundle.get("next_earnings"),
+            "strong_buy": recs.get("strong_buy", 0),
+            "buy": recs.get("buy", 0),
+            "hold": recs.get("hold", 0),
+            "sell": recs.get("sell", 0),
+            "strong_sell": recs.get("strong_sell", 0),
+            "pe_ratio": bundle.get("pe_ratio"),
+            "ps_ratio": bundle.get("ps_ratio"),
+            "week52_high": bundle.get("week52_high"),
+            "week52_low": bundle.get("week52_low"),
+        }
 
         existing_rating = (await session.execute(
             select(AnalystRating).where(AnalystRating.ticker == ticker)
         )).scalar_one_or_none()
-
-        rating_data = {
-            "ticker": ticker,
-            "target_high": target.get("targetHigh") if target else None,
-            "target_low": target.get("targetLow") if target else None,
-            "target_mean": target.get("targetMean") if target else None,
-            "next_earnings": next_earnings_date,
-        }
-
-        if ratings and isinstance(ratings, list) and len(ratings) > 0:
-            latest = ratings[0]
-            rating_data.update({
-                "strong_buy": latest.get("strongBuy", 0),
-                "buy": latest.get("buy", 0),
-                "hold": latest.get("hold", 0),
-                "sell": latest.get("sell", 0),
-                "strong_sell": latest.get("strongSell", 0),
-            })
-
-        metrics = await finnhub.get_basic_metrics(ticker)
-        if metrics:
-            rating_data["pe_ratio"] = metrics.get("peBasicExclExtraTTM")
-            rating_data["ps_ratio"] = metrics.get("psTTM")
-            rating_data["week52_high"] = metrics.get("52WeekHigh")
-            rating_data["week52_low"] = metrics.get("52WeekLow")
 
         if existing_rating:
             for k, v in rating_data.items():
@@ -266,28 +221,22 @@ async def sync_stock_data(ticker: str, days: int | None = None):
             session.add(AnalystRating(**rating_data))
 
         # --- Insider transactions ---
-        insiders = await finnhub.get_insider_transactions(ticker)
-        for txn in insiders[:20]:
-            source_id = txn.get("id", "")
+        for txn in bundle.get("insiders") or []:
+            source_id = txn.get("source_id", "")
             if not source_id:
                 continue
             existing_txn = (await session.execute(
                 select(InsiderTransaction).where(InsiderTransaction.source_id == source_id)
             )).scalar_one_or_none()
             if not existing_txn:
-                filing = txn.get("filingDate", "")
-                try:
-                    filing_date = date.fromisoformat(filing) if filing else None
-                except ValueError:
-                    filing_date = None
                 session.add(InsiderTransaction(
                     ticker=ticker,
-                    name=txn.get("name", ""),
+                    name=txn.get("name") or "Unknown",
                     share=txn.get("share"),
                     change=txn.get("change"),
-                    filing_date=filing_date,
-                    transaction_code=txn.get("transactionCode"),
-                    transaction_price=txn.get("transactionPrice"),
+                    filing_date=txn.get("filing_date"),
+                    transaction_code=txn.get("transaction_code"),
+                    transaction_price=txn.get("transaction_price"),
                     source_id=source_id,
                 ))
 

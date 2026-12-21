@@ -187,6 +187,10 @@
         <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
         股票追踪
       </a>
+      <a href="/principles" class="sidebar-link {% block nav_principles %}{% endblock %}">
+        <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        投资原则
+      </a>
       <a href="/portfolio" class="sidebar-link {% block nav_portfolio %}{% endblock %}">
         <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
         持仓管理
@@ -207,9 +211,10 @@
   <!-- TOPBAR -->
   <header class="topbar">
     {% block topbar_extra %}{% endblock %}
+    <a href="/principles" class="topbar-item" style="text-decoration:none;">投资原则</a>
     <div class="topbar-item">
       <span>数据源:</span>
-      <span class="topbar-value">Polygon · CBOE · Finnhub</span>
+      <span class="topbar-value">Yahoo Finance · CBOE</span>
     </div>
   </header>
 

@@ -9,7 +9,6 @@ import asyncio
 import logging
 
 from fastapi import APIRouter, Request, Depends
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,9 +18,9 @@ from app.models import CashBalance, DailyPrice, Holding, Stock
 from app.services import market
 from app.services.regime import analyze_market_regime
 from app.services.beta import calc_beta_batch
+from app.templating import templates
 
 router = APIRouter()
-templates = Jinja2Templates(directory="app/templates")
 logger = logging.getLogger(__name__)
 
 

@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Request, Depends
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
-from app.models import Stock, DailyPrice
+from app.models import Stock, DailyPrice, StockPrincipleReview
 from app.services.analyzer import generate_summary
+from app.templating import templates
 
 router = APIRouter()
-templates = Jinja2Templates(directory="app/templates")
 
 _VOL_MAP = {"放量": "high", "缩量": "low", "平量": "normal"}
 
@@ -17,9 +16,14 @@ _VOL_MAP = {"放量": "high", "缩量": "low", "平量": "normal"}
 @router.get("/")
 async def dashboard(request: Request, db: AsyncSession = Depends(get_db)):
     stocks = (await db.execute(select(Stock).order_by(Stock.added_at))).scalars().all()
+    reviews = {
+        row.ticker: row
+        for row in (await db.execute(select(StockPrincipleReview))).scalars().all()
+    }
 
     stock_cards = []
     for stock in stocks:
+        review = reviews.get(stock.ticker)
         # Get historical prices from DB for streak/volume analysis
         prices = (await db.execute(
             select(DailyPrice)
@@ -46,6 +50,8 @@ async def dashboard(request: Request, db: AsyncSession = Depends(get_db)):
                 "streak_direction": summary["streak"]["direction"],
                 "streak_days": summary["streak"]["days"],
                 "volume_trend": _VOL_MAP.get(summary["volume_trend"], "normal"),
+                "why_hold": (review.why_hold if review else "") or "",
+                "story_changed": bool(review.story_changed) if review else False,
             })
         else:
             stock_cards.append({
@@ -58,6 +64,8 @@ async def dashboard(request: Request, db: AsyncSession = Depends(get_db)):
                 "streak_direction": "flat",
                 "streak_days": 0,
                 "volume_trend": "normal",
+                "why_hold": (review.why_hold if review else "") or "",
+                "story_changed": bool(review.story_changed) if review else False,
             })
 
     return templates.TemplateResponse("dashboard.html", {
