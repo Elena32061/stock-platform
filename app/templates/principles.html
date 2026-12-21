@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}投资原则 — Stock Platform{% endblock %}
+{% block nav_principles %}active{% endblock %}
+
+{% block extra_style %}
+  .page-header { padding: 44px 0 28px; border-bottom: 1px solid var(--border); margin-bottom: 32px; }
+  .page-title { font-family: 'Lora', serif; font-size: 28px; font-weight: 600; letter-spacing: -0.3px; }
+  .page-sub { font-size: 13px; color: var(--text-dim); margin-top: 6px; }
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <header class="page-header">
+    <h1 class="page-title">投资原则</h1>
+    <div class="page-sub">五条原则对照每一只追踪股票。自动核对来自 Yahoo Finance，笔记会保存在本应用中。</div>
+  </header>
+
+  <section class="section">
+    <div class="section-label">完整原则</div>
+    <div class="principle-grid">
+      {% for section in principles %}
+      <article class="principle-card">
+        <h2>{{ section.title }}</h2>
+        <ul>
+          {% for item in section["items"] %}
+          <li>{{ item }}</li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-label">追踪股票核对</div>
+    {% if skipped %}
+    <p class="page-sub" style="margin-bottom:16px;">还有 {{ skipped }} 只股票未在本页展开，请打开个股页查看核对结果。</p>
+    {% endif %}
+    {% if stocks %}
+      {% for item in stocks %}
+      <article class="principle-stock" id="stock-{{ item.ticker }}">
+        <div class="principle-stock-head">
+          <div>
+            <div class="principle-stock-title"><a href="/stock/{{ item.ticker }}">{{ item.name }}</a></div>
+            <div class="principle-stock-sub">{{ item.ticker }} · {{ item.auto.source }}</div>
+          </div>
+          <span class="badge {% if item.auto.overall == 'pass' %}badge-green{% elif item.auto.overall == 'fail' %}badge-red{% elif item.auto.overall == 'watch' %}badge-gold{% else %}badge-neutral{% endif %}">自动核对 {{ item.auto.overall_label }}</span>
+        </div>
+
+        <div class="auto-grid">
+          {% for check in item.auto.checks %}
+          <div class="auto-card {{ check.status }}">
+            <div class="auto-label">{{ check.label }} · {{ check.status_label }}</div>
+            <div class="auto-value">{{ check.value }}</div>
+            <div class="auto-detail">{{ check.detail }}</div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <form class="principle-form" data-ticker="{{ item.ticker }}">
+          <label for="why-{{ item.ticker }}">为什么持有这只股票（几句简单的话）</label>
+          <textarea id="why-{{ item.ticker }}" name="why_hold" maxlength="2000">{{ item.review.why_hold }}</textarea>
+
+          <div class="principle-status-row">
+            {% for section in principles %}
+            <div>
+              <label for="status-{{ section.id }}-{{ item.ticker }}">{{ section.title }}</label>
+              <select id="status-{{ section.id }}-{{ item.ticker }}" name="status_{{ section.id }}">
+                <option value="pass" {% if item.review['status_' ~ section.id] == 'pass' %}selected{% endif %}>通过</option>
+                <option value="watch" {% if item.review['status_' ~ section.id] == 'watch' %}selected{% endif %}>观察</option>
+                <option value="fail" {% if item.review['status_' ~ section.id] == 'fail' %}selected{% endif %}>未通过</option>
+              </select>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="check-list">
+            {% for check in check_items %}
+            <label class="check-item">
+              <input type="checkbox" data-check="{{ check.id }}" {% if item.review.checks.get(check.id) %}checked{% endif %}>
+              <span>{{ check.text }}</span>
+            </label>
+            {% endfor %}
+          </div>
+
+          <label class="story-toggle">
+            <input type="checkbox" name="story_changed" {% if item.review.story_changed %}checked{% endif %}>
+            公司的基本面故事已经变了
+          </label>
+          <label for="story-{{ item.ticker }}">基本面变化说明</label>
+          <textarea id="story-{{ item.ticker }}" name="story_note" maxlength="2000">{{ item.review.story_note }}</textarea>
+
+          <div class="principle-actions">
+            <button class="principle-save" type="submit">保存核对</button>
+            <span class="principle-msg">{% if item.review.updated_at %}上次保存 {{ item.review.updated_at }}{% endif %}</span>
+          </div>
+        </form>
+      </article>
+      {% endfor %}
+    {% else %}
+      <div class="principle-card">
+        <h2>还没有追踪股票</h2>
+        <ul>
+          <li>先到股票追踪页添加标的，再回来按这五条原则核对。</li>
+        </ul>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_script %}
+<script src="/static/js/principles.js"></script>
+{% endblock %}

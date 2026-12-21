@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from app.database import init_db
-from app.routers import dashboard, stock, portfolio, signals, alerts, api, action
+from app.routers import dashboard, stock, portfolio, signals, alerts, api, action, principles
 from app.services.scheduler import start_scheduler, stop_scheduler
 from app.services.http import close_http_client
 from app.services.stock_enrichment import cancel_refresh_tasks
@@ -44,4 +44,5 @@ app.include_router(portfolio.router)
 app.include_router(signals.router)
 app.include_router(alerts.router)
 app.include_router(action.router)
+app.include_router(principles.router)
 app.include_router(api.router)

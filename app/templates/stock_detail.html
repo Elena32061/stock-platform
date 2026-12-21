@@ -163,6 +163,64 @@
     <a href="?period=3m" class="period-btn {% if period == '3m' %}active{% endif %}">3M</a>
   </div>
 
+  {% if principle_view %}
+  <section class="section">
+    <div class="section-label">投资原则核对</div>
+    <article class="principle-stock">
+      <div class="principle-stock-head">
+        <div>
+          <div class="principle-stock-title">按五条原则看这只股票</div>
+          <div class="principle-stock-sub">{{ principle_view.auto.source }} · <a href="/principles#stock-{{ stock.ticker }}" style="color:var(--accent);text-decoration:none;">查看完整原则</a></div>
+        </div>
+        <span class="badge {% if principle_view.auto.overall == 'pass' %}badge-green{% elif principle_view.auto.overall == 'fail' %}badge-red{% elif principle_view.auto.overall == 'watch' %}badge-gold{% else %}badge-neutral{% endif %}">自动核对 {{ principle_view.auto.overall_label }}</span>
+      </div>
+      <div class="auto-grid">
+        {% for check in principle_view.auto.checks %}
+        <div class="auto-card {{ check.status }}">
+          <div class="auto-label">{{ check.label }} · {{ check.status_label }}</div>
+          <div class="auto-value">{{ check.value }}</div>
+          <div class="auto-detail">{{ check.detail }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      <form class="principle-form" data-ticker="{{ stock.ticker }}">
+        <label for="why-hold">为什么持有这只股票（几句简单的话）</label>
+        <textarea id="why-hold" name="why_hold" maxlength="2000">{{ principle_view.review.why_hold }}</textarea>
+        <div class="principle-status-row">
+          {% for section in principles %}
+          <div>
+            <label>{{ section.title }}</label>
+            <select name="status_{{ section.id }}">
+              <option value="pass" {% if principle_view.review['status_' ~ section.id] == 'pass' %}selected{% endif %}>通过</option>
+              <option value="watch" {% if principle_view.review['status_' ~ section.id] == 'watch' %}selected{% endif %}>观察</option>
+              <option value="fail" {% if principle_view.review['status_' ~ section.id] == 'fail' %}selected{% endif %}>未通过</option>
+            </select>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="check-list">
+          {% for check in check_items %}
+          <label class="check-item">
+            <input type="checkbox" data-check="{{ check.id }}" {% if principle_view.review.checks.get(check.id) %}checked{% endif %}>
+            <span>{{ check.text }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <label class="story-toggle">
+          <input type="checkbox" name="story_changed" {% if principle_view.review.story_changed %}checked{% endif %}>
+          公司的基本面故事已经变了
+        </label>
+        <label for="story-note">基本面变化说明</label>
+        <textarea id="story-note" name="story_note" maxlength="2000">{{ principle_view.review.story_note }}</textarea>
+        <div class="principle-actions">
+          <button class="principle-save" type="submit">保存核对</button>
+          <span class="principle-msg">{% if principle_view.review.updated_at %}上次保存 {{ principle_view.review.updated_at }}{% endif %}</span>
+        </div>
+      </form>
+    </article>
+  </section>
+  {% endif %}
+
   <!-- TECHNICAL ANALYSIS -->
   {% if ta %}
   <section class="section">
@@ -895,6 +953,7 @@
 {% endblock %}
 
 {% block extra_script %}
+<script src="/static/js/principles.js"></script>
 <script>
 (() => {
   const ticker = {{ stock.ticker | tojson }};

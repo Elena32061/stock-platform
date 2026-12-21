@@ -3,7 +3,9 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
-from app.models import Stock, DailyPrice, News, AnalystRating, InsiderTransaction
+from app.models import Stock, DailyPrice, News, AnalystRating, InsiderTransaction, StockPrincipleReview
+from app.routers.principles import build_stock_principle_view
+from app.services.principles import CHECK_ITEMS, PRINCIPLES
 from app.services.analyzer import generate_summary, _build_comment
 from app.services.scheduler import backfill_stock, sync_stock_data
 from app.services.yahoo import fetch_company_bundle
@@ -167,6 +169,7 @@ async def stock_detail(
         }
 
     fa_result = cached.get("fa")
+    principle_view = await build_stock_principle_view(db, stock)
 
     # Technical Analysis Engine
     ta_result = None
@@ -195,6 +198,9 @@ async def stock_detail(
         "ta": ta_result,
         "fa": fa_result,
         "enrichment": enrichment,
+        "principles": PRINCIPLES,
+        "check_items": CHECK_ITEMS,
+        "principle_view": principle_view,
     })
 
 
@@ -268,6 +274,9 @@ async def delete_stock(ticker: str, db: AsyncSession = Depends(get_db)):
         select(Stock).where(Stock.ticker == ticker.upper())
     )).scalar_one_or_none()
     if stock:
+        review = await db.get(StockPrincipleReview, stock.ticker)
+        if review:
+            await db.delete(review)
         await db.delete(stock)
         await db.commit()
     return RedirectResponse(url="/", status_code=303)
